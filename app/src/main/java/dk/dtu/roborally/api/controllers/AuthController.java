@@ -56,24 +56,31 @@ public class AuthController {
 			throw new TooManyLoginAttemptsException();
 		}
 
-		User user;
-
-		// create user if does not exist
-		if (userService.findByUsername(username).isPresent()) {
-			try {
-				user = userService.authenticate(username, payload.password());
-			} catch (LoginException ex) {
-				loginAttemptService.recordFailure(username);
-				throw ex;
-			}
-			loginAttemptService.recordSuccess(username);
-		} else {
-			user = userService.addUser(username, payload.password());
+		if (userService.findByUsername(username).isEmpty()) {
+			throw new LoginException("No account with that username");
 		}
+
+		User user;
+		try {
+			user = userService.authenticate(username, payload.password());
+		} catch (LoginException ex) {
+			loginAttemptService.recordFailure(username);
+			throw ex;
+		}
+		loginAttemptService.recordSuccess(username);
 
 		String token = sessionService.createSession(user);
 		return ResponseEntity
 				.ok(new LoginResponseDTO(user.getUsername(), token));
+	}
+
+	@PostMapping("/api/register")
+	public ResponseEntity<LoginResponseDTO> register(
+			@RequestBody LoginDTO payload) {
+		User user = userService.addUser(payload.username(), payload.password());
+		String token = sessionService.createSession(user);
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(new LoginResponseDTO(user.getUsername(), token));
 	}
 
 	@PostMapping("/api/logout")
