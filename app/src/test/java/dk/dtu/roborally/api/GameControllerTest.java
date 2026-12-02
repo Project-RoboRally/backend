@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -106,5 +107,26 @@ class GameControllerTest {
 		mockMvc.perform(post("/api/games/missing/upgrade/skip")
 				.header("Authorization", "Bearer " + aliceToken))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void anExistingGameGives204() throws Exception {
+		mockMvc.perform(get("/api/games/game1").header("Authorization",
+				"Bearer " + aliceToken)).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void checkingAGameWithoutATokenGives401() throws Exception {
+		mockMvc.perform(get("/api/games/game1"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void checkingAMissingGameGives404() throws Exception {
+		when(gameService.getGame("missing"))
+				.thenThrow(new GameNotFoundException("missing"));
+
+		mockMvc.perform(get("/api/games/missing").header("Authorization",
+				"Bearer " + aliceToken)).andExpect(status().isNotFound());
 	}
 }
