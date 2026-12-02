@@ -68,15 +68,48 @@ class AuthControllerTest {
 								+ "\",\"password\":\"" + password + "\"}"));
 	}
 
-	@Test
-	void loginWithANewUsernameCreatesTheAccount() throws Exception {
-		login("alice", "password123").andExpect(status().isOk())
-				.andExpect(jsonPath("$.username").value("alice"));
+	private ResultActions signUp(String username, String password)
+			throws Exception {
+		return mockMvc.perform(
+				post("/api/register").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"username\":\"" + username
+								+ "\",\"password\":\"" + password + "\"}"));
 	}
 
 	@Test
-	void loginAgainWithTheSamePasswordWorks() throws Exception {
-		login("alice", "password123");
+	void loginWithAnUnknownUsernameGives401AndCreatesNoAccount()
+			throws Exception {
+		login("alice", "password123").andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.error")
+						.value("No account with that username"));
+
+		// Still unknown: the failed login did not create the account.
+		login("alice", "password123").andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void signUpCreatesTheAccountAndLogsIn() throws Exception {
+		String body = signUp("alice", "password123")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.username").value("alice")).andReturn()
+				.getResponse().getContentAsString();
+		String token = JsonPath.read(body, "$.token");
+
+		mockMvc.perform(
+				get("/api/session").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void signUpWithATakenUsernameGives409() throws Exception {
+		signUp("alice", "password123");
+
+		signUp("alice", "otherpassword").andExpect(status().isConflict());
+	}
+
+	@Test
+	void loginAfterSignUpWorks() throws Exception {
+		signUp("alice", "password123");
 
 		login("alice", "password123").andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value("alice"));
@@ -84,14 +117,14 @@ class AuthControllerTest {
 
 	@Test
 	void loginWithTheWrongPasswordGives401() throws Exception {
-		login("alice", "password123");
+		signUp("alice", "password123");
 
 		login("alice", "wrong-password").andExpect(status().isUnauthorized());
 	}
 
 	@Test
-	void newAccountWithAShortPasswordGives400() throws Exception {
-		login("alice", "short").andExpect(status().isBadRequest());
+	void signUpWithAShortPasswordGives400() throws Exception {
+		signUp("alice", "short").andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -100,13 +133,14 @@ class AuthControllerTest {
 	}
 
 	private String tokenFor(String username, String password) throws Exception {
-		String body = login(username, password).andReturn().getResponse()
+		String body = signUp(username, password).andReturn().getResponse()
 				.getContentAsString();
 		return JsonPath.read(body, "$.token");
 	}
 
 	@Test
 	void loginReturnsAToken() throws Exception {
+		signUp("alice", "password123");
 		login("alice", "password123").andExpect(status().isOk())
 				.andExpect(jsonPath("$.token", not(emptyOrNullString())));
 	}
@@ -150,7 +184,7 @@ class AuthControllerTest {
 	@Test
 	void tooManyWrongPasswordsGive429EvenWithTheRightPassword()
 			throws Exception {
-		login("alice", "password123");
+		signUp("alice", "password123");
 		for (int i = 0; i < 5; i++) {
 			login("alice", "wrong-password")
 					.andExpect(status().isUnauthorized());
