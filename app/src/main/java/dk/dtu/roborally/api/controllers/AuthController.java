@@ -57,6 +57,8 @@ public class AuthController {
 		}
 
 		if (userService.findByUsername(username).isEmpty()) {
+			// TODO: error message to be wrong username or password, not what
+			// it is now.
 			throw new LoginException("No account with that username");
 		}
 
