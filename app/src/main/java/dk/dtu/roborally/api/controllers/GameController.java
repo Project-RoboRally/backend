@@ -41,6 +41,16 @@ public class GameController {
 				.orElseThrow(() -> new LoginException("Not logged in"));
 	}
 
+	// lets the game page tell "this game does not exist" apart from "still
+	// loading": 204 if the game exists, 404 otherwise.
+	@GetMapping("/{id}")
+	public ResponseEntity<Void> gameExists(@PathVariable String id,
+			@RequestHeader(value = "Authorization", required = false) String authorization) {
+		currentUsername(authorization);
+		gameService.getGame(id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@PostMapping("/{id}/program")
 	public ResponseEntity<ProgramResultDTO> program(@PathVariable String id,
 			@RequestHeader(value = "Authorization", required = false) String authorization,
