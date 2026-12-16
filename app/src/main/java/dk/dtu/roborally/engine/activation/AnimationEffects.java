@@ -8,9 +8,10 @@ import dk.dtu.roborally.models.player.Player;
 import java.util.List;
 
 /**
+ * Records visual cues for client playback during register activation.
+ *
  * @author Matthias
  */
-
 final class AnimationEffects {
 
 	private AnimationEffects() {
