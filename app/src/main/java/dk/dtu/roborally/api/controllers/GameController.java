@@ -7,10 +7,12 @@ import dk.dtu.roborally.engine.services.SessionService;
 import dk.dtu.roborally.exceptions.auth.LoginException;
 import dk.dtu.roborally.exceptions.game.GameNotFoundException;
 import dk.dtu.roborally.models.User;
+import dk.dtu.roborally.websocket.dto.CardDTO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -67,6 +69,16 @@ public class GameController {
 		gameService.placeCard(id, currentUsername(authorization),
 				payload.register(), payload.card());
 		return ResponseEntity.noContent().build();
+	}
+
+	@PostMapping("/{id}/program/draft")
+	public ResponseEntity<List<CardDTO>> saveProgramDraft(@PathVariable String id,
+			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestBody ProgramDraftDTO payload) {
+		return ResponseEntity.ok(gameService
+				.saveProgramDraft(id, currentUsername(authorization),
+						payload.round(), payload.registers())
+				.stream().map(CardDTO::from).toList());
 	}
 
 	@PostMapping("/{id}/register/remove")

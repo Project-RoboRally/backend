@@ -19,10 +19,14 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -41,13 +45,14 @@ class ProgrammingTimerFlowTest {
 	private GameService gameService;
 	private GameLobby lobby;
 	private Game game;
+	private Instant now = NOW;
 
 	@BeforeEach
 	void setUp() {
 		GameClock clock = new GameClock() {
 			@Override
 			public Instant now() {
-				return NOW;
+				return now;
 			}
 
 			@Override
@@ -120,6 +125,45 @@ class ProgrammingTimerFlowTest {
 		assertEquals(9, count(alice, "RIGHT_TURN"));
 		assertEquals(2, count(alice, "LEFT_TURN"));
 		assertEquals(3, alice.getPlayerMat().getDrawPileSize());
+	}
+
+	@Test
+	void aSavedDraftCanMoveCardsAndOnlyTheEmptySlotsAreFilledOnTimeout() {
+		Player alice = named("Alice");
+		int round = game.getCurrentRound().getNumber();
+		gameService.submitProgram(lobby.getGameId(), "August", rightTurns());
+
+		gameService.saveProgramDraft(lobby.getGameId(), "Alice", round,
+				Arrays.asList("RIGHT_TURN", "RIGHT_TURN", null, null, null));
+		List<ProgrammableCard> hand = gameService.saveProgramDraft(
+				lobby.getGameId(), "Alice", round,
+				Arrays.asList(null, "RIGHT_TURN", null, "RIGHT_TURN", null));
+		assertEquals(7, hand.size());
+		assertFalse(alice.getPlayerMat().isSubmitted());
+		assertNull(alice.getPlayerMat().getRegisters().get(0).getCard());
+		assertEquals("RIGHT_TURN",
+				alice.getPlayerMat().getRegisters().get(3).getCard().getName());
+
+		assertThrows(IllegalArgumentException.class,
+				() -> gameService.saveProgramDraft(lobby.getGameId(), "Alice",
+						round, Arrays.asList("RIGHT_TURN", null, "MOVE_1", null,
+								null)));
+		assertThrows(IllegalStateException.class,
+				() -> gameService.saveProgramDraft(lobby.getGameId(), "Alice",
+						round - 1, Arrays.asList(null, null, null, null, null)));
+		now = scheduledAt.get(0);
+		assertThrows(IllegalStateException.class,
+				() -> gameService.saveProgramDraft(lobby.getGameId(), "Alice",
+						round, Arrays.asList(null, null, null, null, null)));
+		assertNull(alice.getPlayerMat().getRegisters().get(0).getCard());
+		assertEquals("RIGHT_TURN",
+				alice.getPlayerMat().getRegisters().get(3).getCard().getName());
+
+		scheduled.get(0).run();
+
+		assertEquals(Phase.UPGRADE, game.getCurrentRound().getCurrentPhase());
+		assertEquals(9, count(alice, "RIGHT_TURN"));
+		assertEquals(3, count(alice, "LEFT_TURN"));
 	}
 
 	@Test

@@ -4,8 +4,10 @@ import dk.dtu.roborally.api.controllers.GameController;
 import dk.dtu.roborally.engine.services.GameService;
 import dk.dtu.roborally.engine.services.PresenceService;
 import dk.dtu.roborally.engine.services.SessionService;
+import dk.dtu.roborally.enums.CommandInstruction;
 import dk.dtu.roborally.exceptions.game.GameNotFoundException;
 import dk.dtu.roborally.models.User;
+import dk.dtu.roborally.models.cards.ProgrammingCard;
 import dk.dtu.roborally.repository.inmemory.InMemoryUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,9 +19,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Arrays;
+import java.util.List;
+
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -97,6 +103,22 @@ class GameControllerTest {
 				.andExpect(status().isNoContent());
 
 		verify(gameService).makeChoice("game1", "alice", "LEFT");
+	}
+
+	@Test
+	void draftPreservesEmptySlotsAndReturnsTheAuthenticatedPlayersHand()
+			throws Exception {
+		var registers = Arrays.asList(null, "RIGHT_TURN", null, null, null);
+		when(gameService.saveProgramDraft("game1", "alice", 2, registers))
+				.thenReturn(List.of(new ProgrammingCard(CommandInstruction.MOVE_1)));
+
+		mockMvc.perform(post("/api/games/game1/program/draft")
+				.header("Authorization", "Bearer " + aliceToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"round":2,"registers":[null,"RIGHT_TURN",null,null,null]}
+						""")).andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].instruction").value("MOVE_1"));
 	}
 
 	@Test
