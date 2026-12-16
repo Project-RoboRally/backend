@@ -14,7 +14,10 @@ import dk.dtu.roborally.models.board.Vector2D;
 import dk.dtu.roborally.models.board.elements.Wall;
 import dk.dtu.roborally.models.cards.DamageCard;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
+import dk.dtu.roborally.models.game.AnimationCue;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
+import dk.dtu.roborally.models.game.RoundResult;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Robot;
 import org.junit.jupiter.api.BeforeEach;
@@ -200,10 +203,16 @@ class TurnUpgradesTest {
 
 		activator.activate(both);
 		both.getCurrentRound().answer("ada", "YES");
-		activator.activate(both);
+		RoundResult result = activator.activate(both);
 
 		assertEquals(new Vector2D(2, 0), ada.getRobot().getCurrentSpace());
 		assertEquals(new Vector2D(2, 2), bob.getRobot().getCurrentSpace());
+		AnimationCue teleport = result.animation().stream()
+				.filter(cue -> cue.type() == Type.TELEPORT).findFirst()
+				.orElseThrow();
+		assertEquals(new Vector2D(2, 2), teleport.origin());
+		assertEquals(List.of("ada", "bob"), teleport.robots());
+		assertEquals(1, teleport.afterStep());
 		// Paid 1, then four Power Ups
 		assertEquals(energy - 1 + 4, ada.getEnergy());
 	}

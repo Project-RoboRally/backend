@@ -8,6 +8,7 @@ import dk.dtu.roborally.models.board.Board;
 import dk.dtu.roborally.models.board.Vector2D;
 import dk.dtu.roborally.models.board.elements.LaserEmitter;
 import dk.dtu.roborally.models.cards.DamageCard;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
 import dk.dtu.roborally.models.game.Round;
@@ -40,6 +41,10 @@ public final class Lasers {
 	public static boolean fire(Game game) {
 		Round round = game.getCurrentRound();
 		if (!round.isBoardLasersFired()) {
+			AnimationEffects.mark(game, Type.LASERS, null,
+					game.getPlayersInGame().stream().filter(
+							player -> !player.getRobot().isRebootedThisRound())
+							.toList());
 			fireBoardLasers(game);
 			round.setBoardLasersFired(true);
 		}

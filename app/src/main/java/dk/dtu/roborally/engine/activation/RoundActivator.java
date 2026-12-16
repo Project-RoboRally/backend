@@ -18,6 +18,7 @@ import dk.dtu.roborally.models.cards.ProgrammingCard;
 import dk.dtu.roborally.enums.RegisterStage;
 import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.models.game.ActivationLog;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
 import dk.dtu.roborally.models.game.Round;
@@ -243,6 +244,7 @@ public class RoundActivator {
 		}
 		ActivationLog log = round.getLog();
 		int firstStep = log.stepCount();
+		int firstCue = log.cueCount();
 		int times = round.isHacked() ? 2 : 1;
 		for (int i = 0; i < times; i++) {
 			if (i > 0 && player.getRobot().isRebootedThisRound()) {
@@ -252,7 +254,7 @@ public class RoundActivator {
 			if (teleport && player.getEnergy() >= 1
 					&& teleportTarget(game, player, instruction).isPresent()) {
 				teleport(game, player,
-						teleportTarget(game, player, instruction).get(), log);
+						teleportTarget(game, player, instruction).get());
 			} else if (moveOne == null) {
 				execute(instruction, player, game, log);
 			} else {
@@ -260,8 +262,10 @@ public class RoundActivator {
 			}
 			round.recordExecuted(player.getId(), register, instruction);
 		}
-		log.addCard(register, new PlayedCard(player.getUser().getUsername(),
-				card, firstStep, log.stepCount() - firstStep));
+		log.addCard(register,
+				new PlayedCard(player.getUser().getUsername(), card, firstStep,
+						log.stepCount() - firstStep, firstCue,
+						log.cueCount() - firstCue));
 		return true;
 	}
 
@@ -301,14 +305,16 @@ public class RoundActivator {
 	}
 
 	/** Pays 1 energy and jumps, swapping places with a robot already there. */
-	private void teleport(Game game, Player player, Vector2D target,
-			ActivationLog log) {
+	private void teleport(Game game, Player player, Vector2D target) {
 		player.spendEnergy(1);
 		Vector2D from = player.getRobot().getCurrentSpace();
-		Movement.robotAt(game, target).filter(other -> other != player)
-				.ifPresent(other -> other.getRobot().moveTo(from));
+		Optional<Player> swapped = Movement.robotAt(game, target)
+				.filter(other -> other != player);
+		swapped.ifPresent(other -> other.getRobot().moveTo(from));
 		player.getRobot().moveTo(target);
-		log.addStep(snapshot(game));
+		AnimationEffects.move(game, Type.TELEPORT, from,
+				swapped.map(other -> List.of(player, other))
+						.orElseGet(() -> List.of(player)));
 	}
 
 	/**
@@ -447,6 +453,7 @@ public class RoundActivator {
 		ProgrammableCard card = slot.getCard();
 		slot.setCard(null);
 		int firstStep = log.stepCount();
+		int firstCue = log.cueCount();
 		boolean rebootedBefore = player.getRobot().isRebootedThisRound();
 		if (card instanceof DamageCard damage) {
 			game.getDamagePiles().giveBack(damage);
@@ -457,7 +464,8 @@ public class RoundActivator {
 		}
 		log.addCard(slot.getIndex(),
 				new PlayedCard(player.getUser().getUsername(), card, firstStep,
-						log.stepCount() - firstStep));
+						log.stepCount() - firstStep, firstCue,
+						log.cueCount() - firstCue));
 		if (player.getRobot().isRebootedThisRound() && !rebootedBefore) {
 			// A worm rebooted the robot, its program is cancelled
 			return;
@@ -472,11 +480,15 @@ public class RoundActivator {
 				Damage.take(game, player, DamageInstruction.SPAM, 2);
 			case VIRUS -> {
 				Vector2D position = player.getRobot().getCurrentSpace();
-				for (Player other : game.getPlayersInGame()) {
-					if (other != player && other.getRobot().getCurrentSpace()
-							.distanceTo(position) <= VIRUS_RANGE) {
-						Damage.take(game, other, DamageInstruction.VIRUS, 1);
-					}
+				List<Player> targets = game.getPlayersInGame().stream()
+						.filter(other -> other != player
+								&& other.getRobot().getCurrentSpace()
+										.distanceTo(position) <= VIRUS_RANGE)
+						.toList();
+				if (!targets.isEmpty()) {
+					AnimationEffects.mark(game, Type.VIRUS, position, targets);
+					targets.forEach(other -> Damage.take(game, other,
+							DamageInstruction.VIRUS, 1));
 				}
 			}
 			case WORM -> Reboot.reboot(game, player, true,

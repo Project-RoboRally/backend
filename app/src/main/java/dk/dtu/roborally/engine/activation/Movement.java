@@ -10,6 +10,7 @@ import dk.dtu.roborally.models.board.elements.PriorityAntenna;
 import dk.dtu.roborally.models.board.elements.PushPanel;
 import dk.dtu.roborally.models.board.elements.LaserEmitter;
 import dk.dtu.roborally.models.board.elements.Wall;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Robot;
@@ -99,6 +100,9 @@ public final class Movement {
 		}
 		if (line.size() > 1) {
 			onPush.accept(line.get(1));
+			AnimationEffects.mark(game, Type.PUSH,
+					player.getRobot().getCurrentSpace(),
+					line.subList(1, line.size()));
 		}
 		boolean moverFell = false;
 		for (Player moving : line) {
@@ -126,7 +130,7 @@ public final class Movement {
 				.isWithinBoard(player.getRobot().getCurrentSpace())) {
 			return false;
 		}
-		Reboot.reboot(game, player, true, from);
+		fall(game, player, from);
 		return true;
 	}
 
@@ -135,7 +139,7 @@ public final class Movement {
 		Vector2D position = player.getRobot().getCurrentSpace();
 		if (!player.getRobot().isRebootedThisRound()
 				&& hasPit(game.getBoard().getSpace(position))) {
-			Reboot.reboot(game, player, true, position);
+			fall(game, player, position);
 		}
 	}
 
@@ -143,14 +147,19 @@ public final class Movement {
 		Board board = game.getBoard();
 		Vector2D to = player.getRobot().getCurrentSpace();
 		if (!board.isWithinBoard(to)) {
-			Reboot.reboot(game, player, true, from);
+			fall(game, player, from);
 			return true;
 		}
 		if (hasPit(board.getSpace(to))) {
-			Reboot.reboot(game, player, true, to);
+			fall(game, player, to);
 			return true;
 		}
 		return false;
+	}
+
+	private static void fall(Game game, Player player, Vector2D fellFrom) {
+		AnimationEffects.move(game, Type.FALL, null, List.of(player));
+		Reboot.reboot(game, player, true, fellFrom);
 	}
 
 	/**

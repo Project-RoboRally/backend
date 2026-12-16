@@ -4,6 +4,7 @@ import dk.dtu.roborally.enums.Direction;
 import dk.dtu.roborally.enums.PlayerColor;
 import dk.dtu.roborally.models.board.Board;
 import dk.dtu.roborally.models.board.Space;
+import dk.dtu.roborally.models.game.AnimationCue;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.RoundResult;
 import dk.dtu.roborally.models.game.RoundResult.RegisterReveal;
@@ -20,7 +21,8 @@ import java.util.List;
  */
 public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		List<RobotDTO> robots, List<List<RobotDTO>> steps,
-		List<RegisterDTO> registers) {
+		List<RegisterDTO> registers, List<RegisterDTO> playbackRegisters,
+		List<AnimationCue> animation) {
 
 	public record SpaceDTO(int x, int y, List<BoardElementDTO> elements) {
 
@@ -54,14 +56,19 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 	public record RegisterDTO(int register, List<PlayedCardDTO> cards) {
 
 		public record PlayedCardDTO(String username, CardDTO card,
-				int firstStep, int stepCount) {
+				int firstStep, int stepCount, int firstCue, int cueCount) {
+			public PlayedCardDTO(String username, CardDTO card, int firstStep,
+					int stepCount) {
+				this(username, card, firstStep, stepCount, 0, 0);
+			}
 		}
 
 		public static RegisterDTO from(RegisterReveal reveal) {
 			return new RegisterDTO(reveal.register(), reveal.cards().stream()
 					.map(played -> new PlayedCardDTO(played.username(),
 							CardDTO.from(played.card()), played.firstStep(),
-							played.stepCount()))
+							played.stepCount(), played.firstCue(),
+							played.cueCount()))
 					.toList());
 		}
 	}
@@ -83,7 +90,10 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 				.toList();
 		List<RegisterDTO> registers = result.registers().stream()
 				.map(RegisterDTO::from).toList();
-		return from(game.getBoard(), robots, frames, registers);
+		List<RegisterDTO> playbackRegisters = result.playbackRegisters()
+				.stream().map(RegisterDTO::from).toList();
+		return from(game.getBoard(), robots, frames, registers,
+				playbackRegisters, result.animation());
 	}
 
 	private static List<RobotDTO> robotsOf(Game game) {
@@ -92,11 +102,12 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 	}
 
 	private static BoardDTO from(Board board, List<RobotDTO> robots) {
-		return from(board, robots, List.of(), List.of());
+		return from(board, robots, List.of(), List.of(), List.of(), List.of());
 	}
 
 	private static BoardDTO from(Board board, List<RobotDTO> robots,
-			List<List<RobotDTO>> steps, List<RegisterDTO> registers) {
+			List<List<RobotDTO>> steps, List<RegisterDTO> registers,
+			List<RegisterDTO> playbackRegisters, List<AnimationCue> animation) {
 		// Sort spaces by y coordinate, then x coordinate
 		List<SpaceDTO> spaces = board.getSpaceMap().values().stream()
 				.map(SpaceDTO::from).sorted(Comparator.comparingInt(SpaceDTO::y)
@@ -107,6 +118,7 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		// found
 		int width = spaces.stream().mapToInt(SpaceDTO::x).max().orElse(-1) + 1;
 		int height = spaces.stream().mapToInt(SpaceDTO::y).max().orElse(-1) + 1;
-		return new BoardDTO(width, height, spaces, robots, steps, registers);
+		return new BoardDTO(width, height, spaces, robots, steps, registers,
+				playbackRegisters, animation);
 	}
 }
