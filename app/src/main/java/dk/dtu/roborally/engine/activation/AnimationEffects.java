@@ -7,6 +7,10 @@ import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.player.Player;
 import java.util.List;
 
+/**
+ * @author Matthias
+ */
+
 final class AnimationEffects {
 
 	private AnimationEffects() {
