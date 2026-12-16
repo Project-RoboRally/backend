@@ -150,7 +150,8 @@ class ProgrammingTimerFlowTest {
 								null)));
 		assertThrows(IllegalStateException.class,
 				() -> gameService.saveProgramDraft(lobby.getGameId(), "Alice",
-						round - 1, Arrays.asList(null, null, null, null, null)));
+						round - 1,
+						Arrays.asList(null, null, null, null, null)));
 		now = scheduledAt.get(0);
 		assertThrows(IllegalStateException.class,
 				() -> gameService.saveProgramDraft(lobby.getGameId(), "Alice",

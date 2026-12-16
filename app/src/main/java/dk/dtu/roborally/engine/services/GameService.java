@@ -142,7 +142,9 @@ public class GameService {
 		gameRepository.update(game);
 	}
 
-	/** Saves a draft as one operation relative to timer expiry and submission. */
+	/**
+	 * Saves a draft as one operation relative to timer expiry and submission.
+	 */
 	public synchronized List<ProgrammableCard> saveProgramDraft(String gameId,
 			String username, int roundNumber, List<String> registers) {
 		Game game = getGame(gameId);
@@ -150,9 +152,11 @@ public class GameService {
 		Round round = game.getCurrentRound();
 		Instant now = clock.now();
 		if (game.getGameStatus() == GameStatus.FINISHED
-				|| round.getNumber() != roundNumber || round.getTimer().getEndsAt()
-						.filter(end -> !end.isAfter(now)).isPresent()) {
-			throw new IllegalStateException("Programming for this round has ended");
+				|| round.getNumber() != roundNumber
+				|| round.getTimer().getEndsAt().filter(end -> !end.isAfter(now))
+						.isPresent()) {
+			throw new IllegalStateException(
+					"Programming for this round has ended");
 		}
 		PlayerMat mat = findPlayer(game, username).getPlayerMat();
 		mat.saveDraft(registers);

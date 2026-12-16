@@ -72,7 +72,8 @@ public class GameController {
 	}
 
 	@PostMapping("/{id}/program/draft")
-	public ResponseEntity<List<CardDTO>> saveProgramDraft(@PathVariable String id,
+	public ResponseEntity<List<CardDTO>> saveProgramDraft(
+			@PathVariable String id,
 			@RequestHeader(value = "Authorization", required = false) String authorization,
 			@RequestBody ProgramDraftDTO payload) {
 		return ResponseEntity.ok(gameService

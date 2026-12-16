@@ -110,14 +110,16 @@ class GameControllerTest {
 			throws Exception {
 		var registers = Arrays.asList(null, "RIGHT_TURN", null, null, null);
 		when(gameService.saveProgramDraft("game1", "alice", 2, registers))
-				.thenReturn(List.of(new ProgrammingCard(CommandInstruction.MOVE_1)));
+				.thenReturn(List
+						.of(new ProgrammingCard(CommandInstruction.MOVE_1)));
 
 		mockMvc.perform(post("/api/games/game1/program/draft")
 				.header("Authorization", "Bearer " + aliceToken)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("""
-						{"round":2,"registers":[null,"RIGHT_TURN",null,null,null]}
-						""")).andExpect(status().isOk())
+				.contentType(MediaType.APPLICATION_JSON).content(
+						"""
+								{"round":2,"registers":[null,"RIGHT_TURN",null,null,null]}
+								"""))
+				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].instruction").value("MOVE_1"));
 	}
 
