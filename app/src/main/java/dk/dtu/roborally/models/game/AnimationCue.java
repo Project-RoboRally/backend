@@ -5,6 +5,7 @@ import java.util.List;
 
 /**
  * A visual event at a boundary between activation poses.
+ *
  * @author Matthias
  */
 public record AnimationCue(Type type, int afterStep, int register,
