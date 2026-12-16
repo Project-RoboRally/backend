@@ -2,8 +2,10 @@ package dk.dtu.roborally.websocket;
 
 import dk.dtu.roborally.engine.services.SessionService;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
@@ -21,10 +23,17 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-	private final SessionService sessionService;
+	// Server and client each send a heartbeat every 4 seconds, so the
+	// frontend notices a dead connection within about 8 seconds.
+	private static final long HEARTBEAT_MS = 4000;
 
-	public WebSocketConfig(SessionService sessionService) {
+	private final SessionService sessionService;
+	private final TaskScheduler messageBrokerTaskScheduler;
+
+	public WebSocketConfig(SessionService sessionService,
+			@Lazy TaskScheduler messageBrokerTaskScheduler) {
 		this.sessionService = sessionService;
+		this.messageBrokerTaskScheduler = messageBrokerTaskScheduler;
 	}
 
 	@Override
@@ -41,8 +50,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
 	@Override
 	public void configureMessageBroker(MessageBrokerRegistry registry) {
-		registry.enableSimpleBroker("/game"); // Enable a simple message broker
-												// for the game
+		registry.enableSimpleBroker("/game")
+				.setHeartbeatValue(new long[]{HEARTBEAT_MS, HEARTBEAT_MS})
+				.setTaskScheduler(messageBrokerTaskScheduler);
 		registry.setApplicationDestinationPrefixes("/app"); // Set the
 															// application
 															// destination
