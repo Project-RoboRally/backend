@@ -17,7 +17,7 @@
     ],
     "antenna": { "x": 0, "y": 9, "direction": "north" },
     "reboot_points": [
-        { "x": 0, "y": 8, "direction": "north", "x1": 0, "y1": 0, "x2": 1, "y2": 7 }
+        { "x": 0, "y": 8, "direction": "north", "x1": 0, "y1": 0, "x2": 6, "y2": 10 }
     ],
     "checkpoints": [
         { "x": 4, "y": 5, "number": 1 },
