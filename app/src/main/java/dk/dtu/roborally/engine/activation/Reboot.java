@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 /**
  * Brings back robots that fell off the board or into a pit, or played a worm.
  *
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, Matthias
  */
 public final class Reboot {
 

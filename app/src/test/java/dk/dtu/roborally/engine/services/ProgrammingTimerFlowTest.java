@@ -32,7 +32,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 /**
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, Matthias
  */
 
 class ProgrammingTimerFlowTest {

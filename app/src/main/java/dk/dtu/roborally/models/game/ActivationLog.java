@@ -13,7 +13,7 @@ import java.util.TreeMap;
  * What has happened so far in the activation phase: the robot poses to animate
  * and the cards played in each register.
  *
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, Matthias
  */
 public class ActivationLog {
 

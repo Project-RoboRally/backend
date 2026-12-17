@@ -32,7 +32,7 @@ import dk.dtu.roborally.models.player.Robot;
  * The Server needs to hold n lobbies, and every lobby can initiate a game, if
  * there is the right amount of players and they are ready.
  *
- * @author Victor, Sebastian, August, Elias
+ * @author Victor, Sebastian, August, Elias, Matthias
  */
 
 public class GameLobby {

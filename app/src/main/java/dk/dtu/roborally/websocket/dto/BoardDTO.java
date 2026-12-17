@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * The board layout. Width and height are derived from the furthest space.
  *
- * @author Elias, Nicoleta, Sebastian
+ * @author Elias, Nicoleta, Sebastian, Matthias
  */
 public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		List<RobotDTO> robots, List<List<RobotDTO>> steps,
