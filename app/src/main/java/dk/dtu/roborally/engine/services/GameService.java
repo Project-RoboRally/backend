@@ -213,9 +213,8 @@ public class GameService {
 	}
 
 	/**
-	 * After a restart the saved deadlines are still there but nothing is
-	 * waiting for them, so this schedules them again. A deadline that already
-	 * passed runs right away.
+	 * Restores programming timers and gives each pending decision a fresh
+	 * response window. Players could not answer during server downtime.
 	 */
 	public synchronized void resumeTimers(List<GameLobby> lobbies) {
 		for (GameLobby lobby : lobbies) {
@@ -242,10 +241,8 @@ public class GameService {
 			default -> null;
 		};
 		if (limit != null) {
-			if (round.getDecisionDeadline() == null) {
-				beginDecision(game, limit);
-				gameRepository.update(game);
-			}
+			beginDecision(game, limit);
+			gameRepository.update(game);
 			scheduleDecision(game);
 		}
 	}

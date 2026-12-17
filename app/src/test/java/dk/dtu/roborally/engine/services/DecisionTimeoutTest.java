@@ -119,7 +119,7 @@ class DecisionTimeoutTest {
 	}
 
 	@Test
-	void restoredExpiredChoiceSelectsALegalActionAndContinues() {
+	void restoredExpiredChoiceGetsAFullWindowBeforeSelectingALegalAction() {
 		beginProgramming();
 		submitTurns("Alice", CommandInstruction.WEASEL_ROUTINE);
 		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
@@ -137,16 +137,45 @@ class DecisionTimeoutTest {
 				mock(GameEventPublisher.class), restartedClock);
 		restarted.resumeTimers(List.of(lobby));
 
-		assertEquals(saved, restored.getCurrentRound().getDecisionDeadline());
-		assertEquals(saved.endsAt(), restartedClock.tasks.getFirst().at());
+		var renewed = restored.getCurrentRound().getDecisionDeadline();
+		assertNotEquals(saved.id(), renewed.id());
+		assertEquals(restartedClock.now.plusSeconds(10), renewed.endsAt());
+		assertEquals(renewed.endsAt(), restartedClock.tasks.getFirst().at());
+		assertTrue(restored.getCurrentRound().getPendingChoice().isPresent());
+		assertThrows(IllegalStateException.class,
+				() -> restarted.makeChoice(game.getGameID(), "Alice",
+						"LEFT_TURN", saved.id()));
 		restartedClock.runLatest();
 
 		var actions = restored.getCurrentRound()
 				.getExecutedInstructions(player("Alice").getId(), 0);
 		assertEquals(1, actions.size());
 		assertTrue(options.contains(actions.getFirst().name()));
-		assertNotEquals(saved.id(),
+		assertNotEquals(renewed.id(),
 				restored.getCurrentRound().getDecisionDeadline().id());
+	}
+
+	@Test
+	void aRestoredUpgradeTurnGetsAFullWindowWithTheSameBuyer() {
+		var saved = deadline();
+		Player buyer = game.getCurrentBuyer().orElseThrow();
+		var codec = new GameStateCodec();
+		Game restored = codec.toGame(codec.toJson(game), lobby.getLevel(),
+				lobby);
+		var repository = new InMemoryGameRepository();
+		repository.add(restored);
+		var restartedClock = new TestClock();
+		restartedClock.now = saved.endsAt().plusSeconds(3);
+		var restarted = new GameService(repository,
+				mock(GameEventPublisher.class), restartedClock);
+
+		restarted.resumeTimers(List.of(lobby));
+
+		assertEquals(buyer.getId(),
+				restored.getCurrentBuyer().orElseThrow().getId());
+		assertEquals(restartedClock.now.plusSeconds(15),
+				restartedClock.tasks.getFirst().at());
+		assertEquals(5, restored.getCurrentBuyer().orElseThrow().getEnergy());
 	}
 
 	private void beginProgramming() {
