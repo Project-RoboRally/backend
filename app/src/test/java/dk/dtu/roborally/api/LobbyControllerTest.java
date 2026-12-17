@@ -88,6 +88,22 @@ class LobbyControllerTest {
 	}
 
 	@Test
+	void joiningARematchUsesTheSignedInPlayerAndReturnsTheSharedLobby()
+			throws Exception {
+		User alice = userRepository.getByUsername("alice").orElseThrow();
+		GameLobby rematch = new GameLobby(GameLobby.rematchId("game1"),
+				BoardCatalog.load().defaultBoard(), "Rematch", alice);
+		rematch.addUserToLobby(alice);
+		when(lobbyService.joinRematch("game1", "alice")).thenReturn(rematch);
+
+		mockMvc.perform(post("/api/lobbies/rematch/game1")
+				.header("Authorization", "Bearer " + aliceToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(rematch.getLobbyId()))
+				.andExpect(jsonPath("$.rematch").value(true));
+	}
+
+	@Test
 	void kickingIsDoneAsTheTokensUser() throws Exception {
 		mockMvc.perform(post("/api/lobbies/lobby1/kick")
 				.header("Authorization", "Bearer " + aliceToken)

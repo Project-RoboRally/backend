@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import dk.dtu.roborally.enums.PlayerColor;
@@ -45,6 +46,7 @@ public class GameLobby {
 																			// order
 	private static final int MIN_USERS = 2;
 	private static final int MAX_USERS = 6;
+	private static final String REMATCH_PREFIX = "rematch-";
 	@Getter
 	private int userAmountAllowed = 6;
 
@@ -81,6 +83,17 @@ public class GameLobby {
 		this.lobbyOwner = Objects.requireNonNull(lobbyOwner);
 		this.board = Objects.requireNonNull(board);
 		this.level = board.load();
+	}
+
+	/** The same finished game always leads to the same stored rematch lobby. */
+	public static String rematchId(String gameId) {
+		return REMATCH_PREFIX + gameId;
+	}
+
+	public Optional<String> rematchSource() {
+		return lobbyId.startsWith(REMATCH_PREFIX)
+				? Optional.of(lobbyId.substring(REMATCH_PREFIX.length()))
+				: Optional.empty();
 	}
 
 	/**
