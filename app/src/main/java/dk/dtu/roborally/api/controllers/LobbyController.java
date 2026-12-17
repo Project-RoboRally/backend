@@ -4,6 +4,7 @@ import dk.dtu.roborally.api.dto.*;
 import dk.dtu.roborally.engine.services.LobbyService;
 import dk.dtu.roborally.engine.services.SessionService;
 import dk.dtu.roborally.exceptions.auth.LoginException;
+import dk.dtu.roborally.exceptions.game.GameNotFoundException;
 import dk.dtu.roborally.exceptions.lobby.*;
 import dk.dtu.roborally.exceptions.user.UserNotFound;
 import dk.dtu.roborally.models.User;
@@ -81,6 +82,13 @@ public class LobbyController {
 			@RequestHeader(value = "Authorization", required = false) String authorization) {
 		return ResponseEntity.ok(LobbyDTO.from(
 				lobbyService.leaveLobby(id, currentUsername(authorization))));
+	}
+
+	@PostMapping("/rematch/{gameId}")
+	public ResponseEntity<LobbyDTO> joinRematch(@PathVariable String gameId,
+			@RequestHeader(value = "Authorization", required = false) String authorization) {
+		return ResponseEntity.ok(LobbyDTO.from(lobbyService.joinRematch(gameId,
+				currentUsername(authorization))));
 	}
 
 	@PostMapping("/{id}/kick")
@@ -170,9 +178,10 @@ public class LobbyController {
 				.body(Map.of("error", ex.getMessage()));
 	}
 
-	@ExceptionHandler(LobbyNotFoundException.class)
+	@ExceptionHandler({LobbyNotFoundException.class,
+			GameNotFoundException.class})
 	public ResponseEntity<Map<String, String>> handleNotFound(
-			LobbyNotFoundException ex) {
+			RuntimeException ex) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 				.body(Map.of("error", ex.getMessage()));
 	}
