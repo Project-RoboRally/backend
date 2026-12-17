@@ -10,6 +10,7 @@ import dk.dtu.roborally.enums.GameStatus;
 import dk.dtu.roborally.enums.Phase;
 import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.exceptions.game.GameNotFoundException;
+import dk.dtu.roborally.models.cards.ProgrammableCard;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.ProgrammingTimer;
@@ -17,6 +18,7 @@ import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.game.RoundResult;
 import dk.dtu.roborally.models.lobby.GameLobby;
 import dk.dtu.roborally.models.player.Player;
+import dk.dtu.roborally.models.player.PlayerMat;
 import dk.dtu.roborally.repository.GameRepository;
 
 import java.time.Instant;
@@ -138,6 +140,28 @@ public class GameService {
 		requirePhase(game, Phase.PROGRAMMING);
 		findPlayer(game, username).getPlayerMat().removeCard(register);
 		gameRepository.update(game);
+	}
+
+	/**
+	 * Saves a draft as one operation relative to timer expiry and submission.
+	 */
+	public synchronized List<ProgrammableCard> saveProgramDraft(String gameId,
+			String username, int roundNumber, List<String> registers) {
+		Game game = getGame(gameId);
+		requirePhase(game, Phase.PROGRAMMING);
+		Round round = game.getCurrentRound();
+		Instant now = clock.now();
+		if (game.getGameStatus() == GameStatus.FINISHED
+				|| round.getNumber() != roundNumber
+				|| round.getTimer().getEndsAt().filter(end -> !end.isAfter(now))
+						.isPresent()) {
+			throw new IllegalStateException(
+					"Programming for this round has ended");
+		}
+		PlayerMat mat = findPlayer(game, username).getPlayerMat();
+		mat.saveDraft(registers);
+		gameRepository.update(game);
+		return List.copyOf(mat.getHand());
 	}
 
 	/**

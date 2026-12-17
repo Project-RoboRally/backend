@@ -281,20 +281,24 @@ public class PlayerMat {
 	 * {@link #clearProgram()} runs.
 	 */
 	public void programCards(List<String> cards) {
-		if (submitted) {
-			throw new IllegalStateException(
-					"Program has already been submitted");
-		}
-		if (cardsToPutBack > 0) {
-			throw new IllegalStateException(
-					"Put " + cardsToPutBack + " cards back on the deck first");
-		}
+		applyProgram(cards, false);
+		discardHand();
+		submitted = true;
+	}
+
+	/** Sets the draft registers without submitting or discarding the hand. */
+	public void saveDraft(List<String> cards) {
+		applyProgram(cards, true);
+	}
+
+	private void applyProgram(List<String> cards, boolean allowEmpty) {
+		requireProgramming();
 		if (cards == null || cards.size() != REGISTER_COUNT) {
 			throw new IllegalArgumentException("A program must contain exactly "
 					+ REGISTER_COUNT + " instructions");
 		}
 		for (String card : cards) {
-			if (!isAllowed(card)) {
+			if (!(allowEmpty && card == null) && !isAllowed(card)) {
 				throw new IllegalArgumentException(
 						"Instruction is not allowed: " + card);
 			}
@@ -311,14 +315,13 @@ public class PlayerMat {
 		}
 		List<ProgrammableCard> chosen = new ArrayList<>();
 		for (String card : cards) {
-			chosen.add(takeCard(remaining, card));
+			chosen.add(card == null ? null : takeCard(remaining, card));
 		}
 		for (int i = 0; i < REGISTER_COUNT; i++) {
 			registers[i].setCard(chosen.get(i));
 		}
-		discardPile.addAll(remaining);
 		hand.clear();
-		submitted = true;
+		hand.addAll(remaining);
 	}
 
 	/**
