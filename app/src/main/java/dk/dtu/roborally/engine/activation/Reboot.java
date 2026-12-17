@@ -6,9 +6,11 @@ import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.models.board.Vector2D;
 import dk.dtu.roborally.models.board.elements.RebootPoint;
 import dk.dtu.roborally.models.board.elements.StartingPoint;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Register;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -56,6 +58,7 @@ public final class Reboot {
 		player.getRobot().face(push);
 		if (game.getCurrentRound().isActivating()) {
 			game.getCurrentRound().addRebootToFace(player.getId());
+			AnimationEffects.move(game, Type.REBOOT, null, List.of(player));
 		}
 	}
 

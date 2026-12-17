@@ -228,7 +228,7 @@ class GameServiceTest {
 	}
 
 	@Test
-	void activationRecordsOneFramePerTurnOrStep() {
+	void activationRecordsTurnsStepsFallsAndReboots() {
 		Player mover = player("ada", 0, 0, Direction.EAST, PlayerColor.RED);
 		Game round = game(
 				board(space(0, 0), space(1, 0), space(2, 0), space(2, -1)),
@@ -240,11 +240,14 @@ class GameServiceTest {
 
 		List<List<RobotView>> frames = gameService.activateRound(round).steps();
 
-		assertEquals(4, frames.size());
+		assertEquals(6, frames.size());
 		assertEquals(1, frames.get(0).get(0).x());
 		assertEquals(2, frames.get(1).get(0).x());
 		assertEquals(Direction.NORTH, frames.get(2).get(0).orientation());
 		assertEquals(-1, frames.get(3).get(0).y());
+		assertEquals(-2, frames.get(4).get(0).y());
+		assertEquals(0, frames.get(5).get(0).x());
+		assertEquals(0, frames.get(5).get(0).y());
 	}
 
 	@Test

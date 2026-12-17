@@ -92,9 +92,14 @@ class RoundActivatorTest {
 					new ProgrammingCard(CommandInstruction.WEASEL_ROUTINE));
 		}
 
-		assertEquals(1, activator.activate(game).steps().size());
+		RoundResult before = activator.activate(game);
+		assertEquals(1, before.steps().size());
+		assertEquals(0, before.playbackRegisters().getFirst().register());
 		game.getCurrentRound().answer("ada", "U_TURN");
-		assertEquals(1, activator.activate(game).steps().size());
+		RoundResult after = activator.activate(game);
+		assertEquals(1, after.steps().size());
+		assertEquals(0, after.registers().getFirst().register());
+		assertEquals(1, after.playbackRegisters().getFirst().register());
 	}
 
 	@Test

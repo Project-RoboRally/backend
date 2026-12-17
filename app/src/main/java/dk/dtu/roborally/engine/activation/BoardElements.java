@@ -9,6 +9,7 @@ import dk.dtu.roborally.models.board.elements.EnergySpace;
 import dk.dtu.roborally.models.board.elements.Gear;
 import dk.dtu.roborally.models.board.elements.PushPanel;
 import dk.dtu.roborally.models.game.ActivationLog;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.PlayerMat;
@@ -145,17 +146,15 @@ public final class BoardElements {
 	 */
 	private static void pushFromPanels(Game game, int register,
 			ActivationLog log) {
-		boolean pushed = false;
 		for (Player player : Priority.order(game)) {
 			Optional<PushPanel> panel = element(game, player, PushPanel.class)
 					.filter(found -> found.pushesIn(register));
 			if (panel.isPresent()) {
+				AnimationEffects.mark(game, Type.PUSH,
+						player.getRobot().getCurrentSpace(), List.of(player));
 				Movement.step(game, player, panel.get().getPushDirection());
-				pushed = true;
+				log.addStep(snapshot(game));
 			}
-		}
-		if (pushed) {
-			log.addStep(snapshot(game));
 		}
 	}
 

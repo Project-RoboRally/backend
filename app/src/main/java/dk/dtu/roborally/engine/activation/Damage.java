@@ -3,6 +3,7 @@ package dk.dtu.roborally.engine.activation;
 import dk.dtu.roborally.enums.ChoiceType;
 import dk.dtu.roborally.enums.DamageInstruction;
 import dk.dtu.roborally.models.cards.DamageCard;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.DamagePiles;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
@@ -71,7 +72,7 @@ public final class Damage {
 			int amount, boolean onTopOfDeck) {
 		for (int i = 0; i < amount; i++) {
 			draw(game, player, type, onTopOfDeck)
-					.ifPresent(card -> give(player, card, onTopOfDeck));
+					.ifPresent(card -> give(game, player, card, onTopOfDeck));
 		}
 	}
 
@@ -101,16 +102,17 @@ public final class Damage {
 		Player player = game.getPlayersInGame().stream()
 				.filter(candidate -> candidate.getId().equals(draw.playerId()))
 				.findFirst().orElseThrow();
-		game.getDamagePiles().take(type)
-				.ifPresent(card -> give(player, card, draw.onTopOfDeck()));
+		game.getDamagePiles().take(type).ifPresent(
+				card -> give(game, player, card, draw.onTopOfDeck()));
 	}
 
-	private static void give(Player player, DamageCard card,
+	private static void give(Game game, Player player, DamageCard card,
 			boolean onTopOfDeck) {
 		if (onTopOfDeck) {
 			player.getPlayerMat().addToTopOfDeck(card);
 		} else {
 			player.getPlayerMat().addToDiscardPile(card);
 		}
+		AnimationEffects.mark(game, Type.DAMAGE, null, List.of(player));
 	}
 }

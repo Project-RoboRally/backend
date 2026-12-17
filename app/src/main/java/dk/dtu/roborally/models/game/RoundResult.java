@@ -12,10 +12,16 @@ import java.util.List;
  * @author Sebastian
  */
 public record RoundResult(List<List<RobotView>> steps,
-		List<RegisterReveal> registers) {
+		List<RegisterReveal> registers, List<RegisterReveal> playbackRegisters,
+		List<AnimationCue> animation) {
 
-	public static final RoundResult NONE = new RoundResult(List.of(),
-			List.of());
+	public static final RoundResult NONE = new RoundResult(List.of(), List.of(),
+			List.of(), List.of());
+
+	public RoundResult(List<List<RobotView>> steps,
+			List<RegisterReveal> registers) {
+		this(steps, registers, registers, List.of());
+	}
 
 	/** The cards of one register, in the order they activated. */
 	public record RegisterReveal(int register, List<PlayedCard> cards) {
@@ -23,6 +29,10 @@ public record RoundResult(List<List<RobotView>> steps,
 
 	/** One player's card and the frames in steps it produced. */
 	public record PlayedCard(String username, ProgrammableCard card,
-			int firstStep, int stepCount) {
+			int firstStep, int stepCount, int firstCue, int cueCount) {
+		public PlayedCard(String username, ProgrammableCard card, int firstStep,
+				int stepCount) {
+			this(username, card, firstStep, stepCount, 0, 0);
+		}
 	}
 }

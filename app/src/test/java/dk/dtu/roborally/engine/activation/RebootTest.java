@@ -14,9 +14,13 @@ import dk.dtu.roborally.models.board.Vector2D;
 import dk.dtu.roborally.models.board.elements.RebootPoint;
 import dk.dtu.roborally.models.cards.DamageCard;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
+import dk.dtu.roborally.models.game.AnimationCue;
+import dk.dtu.roborally.models.game.AnimationCue.Type;
 import dk.dtu.roborally.models.game.Game;
+import dk.dtu.roborally.models.game.RoundResult;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Robot;
+import dk.dtu.roborally.models.player.RobotView;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -67,6 +71,27 @@ class RebootTest {
 		Reboot.reboot(game(ada), ada, true, new Vector2D(0, 4));
 
 		assertEquals(new Vector2D(0, 4), ada.getRobot().getCurrentSpace());
+	}
+
+	@Test
+	void aFallPublishesTheEdgePoseBeforeTheRebootPose() {
+		Player ada = player("ada", 1, 0, new Vector2D(0, 4));
+		Game game = game(ada);
+		game.getCurrentRound().startRegister(0, List.of(ada.getId()));
+
+		Movement.step(game, ada, Direction.NORTH);
+
+		RoundResult result = game.getCurrentRound().takeLog().toResult();
+		assertEquals(List.of(Type.FALL, Type.DAMAGE, Type.DAMAGE, Type.REBOOT),
+				result.animation().stream().map(AnimationCue::type).toList());
+		RobotView fallen = result.steps().get(0).getFirst();
+		assertEquals(1, fallen.x());
+		assertEquals(-1, fallen.y());
+		RobotView rebooted = result.steps().get(1).getFirst();
+		assertEquals(3, rebooted.x());
+		assertEquals(0, rebooted.y());
+		assertTrue(game.getCurrentRound().takeLog().toResult().animation()
+				.isEmpty());
 	}
 
 	@Test
