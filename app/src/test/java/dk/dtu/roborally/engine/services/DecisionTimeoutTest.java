@@ -224,12 +224,14 @@ class DecisionTimeoutTest {
 		var cues = List.of(
 				new AnimationCue(AnimationCue.Type.TELEPORT, 1, 1, null,
 						List.of("Alice")),
-				new AnimationCue(AnimationCue.Type.LASERS, 1, 1, null,
+				new AnimationCue(AnimationCue.Type.BOARD_LASERS, 1, 1, null,
+						List.of()),
+				new AnimationCue(AnimationCue.Type.ROBOT_LASERS, 1, 1, null,
 						List.of("Alice")));
 		var result = new RoundResult(List.of(List.of()), List.of(),
 				List.of(cards), cues);
 
-		assertEquals(2450, PlaybackTiming.durationMillis(result));
+		assertEquals(2900, PlaybackTiming.durationMillis(result));
 	}
 
 	private void beginProgramming() {

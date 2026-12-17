@@ -41,10 +41,6 @@ public final class Lasers {
 	public static boolean fire(Game game) {
 		Round round = game.getCurrentRound();
 		if (!round.isBoardLasersFired()) {
-			AnimationEffects.mark(game, Type.LASERS, null,
-					game.getPlayersInGame().stream().filter(
-							player -> !player.getRobot().isRebootedThisRound())
-							.toList());
 			fireBoardLasers(game);
 			round.setBoardLasersFired(true);
 		}
@@ -67,8 +63,11 @@ public final class Lasers {
 	 * emitter's space gets hit first. Each beam deals one SPAM.
 	 */
 	private static void fireBoardLasers(Game game) {
-		for (LaserEmitter laser : game.getBoard()
-				.getElements(LaserEmitter.class)) {
+		var emitters = game.getBoard().getElements(LaserEmitter.class);
+		if (!emitters.isEmpty()) {
+			AnimationEffects.mark(game, Type.BOARD_LASERS, null, List.of());
+		}
+		for (LaserEmitter laser : emitters) {
 			Optional<Player> hit = Movement.robotAt(game, laser.getPosition())
 					.or(() -> firstRobotHit(game, laser.getPosition(),
 							laser.getDirection()));
@@ -101,6 +100,7 @@ public final class Lasers {
 		if (first.isPresent() && !pickWeapons(game, shooter, first.get())) {
 			return false;
 		}
+		AnimationEffects.mark(game, Type.ROBOT_LASERS, null, List.of(shooter));
 		List<UpgradeType> picks = game.getCurrentRound().getWeaponPicks();
 		for (Player target : targets) {
 			hit(game, shooter, target, damage, picks);

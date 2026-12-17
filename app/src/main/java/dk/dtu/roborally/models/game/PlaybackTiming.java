@@ -66,11 +66,11 @@ public final class PlaybackTiming {
 	private void playCue(AnimationCue cue, int cueLimit) {
 		nextCue++;
 		elapsed += switch (cue.type()) {
-			case FALL, TELEPORT -> 450;
+			case FALL, TELEPORT, ROBOT_LASERS -> 450;
 			case REBOOT, VIRUS -> 500;
 			case PUSH -> 180;
 			case DAMAGE -> 300;
-			case LASERS -> ACTION_MS;
+			case LASERS, BOARD_LASERS -> ACTION_MS;
 		};
 		if (cue.type() == AnimationCue.Type.DAMAGE) {
 			while (nextCue < cueLimit) {
