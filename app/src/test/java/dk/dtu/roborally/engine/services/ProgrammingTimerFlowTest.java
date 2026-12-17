@@ -77,6 +77,8 @@ class ProgrammingTimerFlowTest {
 			gameService.skipUpgrade(lobby.getGameId(),
 					game.getCurrentBuyer().get().getUser().getUsername());
 		}
+		scheduled.clear();
+		scheduledAt.clear();
 		// Turns only from here on, so nobody falls off and stops the round
 		turnsOnly(named("August"));
 		turnsOnly(named("Alice"));

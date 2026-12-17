@@ -6,6 +6,7 @@ import dk.dtu.roborally.enums.Phase;
 import dk.dtu.roborally.enums.UpgradeKind;
 import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.models.cards.UpgradeCard;
+import dk.dtu.roborally.models.game.DecisionDeadline;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
 import dk.dtu.roborally.models.game.ProgrammingTimer;
@@ -63,18 +64,22 @@ public record PlayerGameStateDTO(String type, String gameId, GameStatus status,
 	/**
 	 * The round number, phase and register. programmingEndsAt is when the
 	 * programming timer runs out, in milliseconds since 1970, and null while it
-	 * is not running.
+	 * is not running. The decision fields identify a timed upgrade turn or
+	 * choice.
 	 */
 	public record RoundDTO(int number, Phase phase,
 			Integer currentRegisterIndex, long programmingTimeLimitSeconds,
-			Long programmingEndsAt) {
+			Long programmingEndsAt, String decisionId, Long decisionEndsAt) {
 		public static RoundDTO from(Round round) {
 			// Convert the round to the corresponding DTO
+			DecisionDeadline decision = round.getDecisionDeadline();
 			return new RoundDTO(round.getNumber(), round.getCurrentPhase(),
 					round.getCurrentRegisterIndex().orElse(null),
 					ProgrammingTimer.getTIME_LIMIT().toSeconds(),
 					round.getTimer().getEndsAt().map(Instant::toEpochMilli)
-							.orElse(null));
+							.orElse(null),
+					decision == null ? null : decision.id(),
+					decision == null ? null : decision.endsAt().toEpochMilli());
 		}
 	}
 

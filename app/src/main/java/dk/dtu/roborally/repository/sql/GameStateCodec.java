@@ -19,6 +19,7 @@ import dk.dtu.roborally.models.cards.ProgrammableCard;
 import dk.dtu.roborally.models.cards.UpgradeCard;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
+import dk.dtu.roborally.models.game.DecisionDeadline;
 import dk.dtu.roborally.models.game.QueuedDamage;
 import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.lobby.GameLobby;
@@ -106,6 +107,11 @@ public final class GameStateCodec {
 				.orElse(null);
 		stored.programmingEndsAt = round.getTimer().getEndsAt()
 				.map(Instant::toEpochMilli).orElse(null);
+		DecisionDeadline decision = round.getDecisionDeadline();
+		if (decision != null) {
+			stored.decisionId = decision.id();
+			stored.decisionEndsAt = decision.endsAt().toEpochMilli();
+		}
 		stored.energyCubes = new HashMap<>();
 		for (EnergySpace space : game.getBoard()
 				.getElements(EnergySpace.class)) {
@@ -158,6 +164,11 @@ public final class GameStateCodec {
 		if (stored.programmingEndsAt != null) {
 			game.getCurrentRound().getTimer()
 					.restore(Instant.ofEpochMilli(stored.programmingEndsAt));
+		}
+		if (stored.decisionId != null && stored.decisionEndsAt != null) {
+			game.getCurrentRound()
+					.setDecisionDeadline(new DecisionDeadline(stored.decisionId,
+							Instant.ofEpochMilli(stored.decisionEndsAt)));
 		}
 		if (stored.usedAtRegisterStart != null) {
 			Map<String, List<UpgradeType>> used = new HashMap<>();
@@ -415,6 +426,8 @@ public final class GameStateCodec {
 		private Map<String, Map<String, List<String>>> executedInstructions;
 		private String pickedUpgrade;
 		private Long programmingEndsAt;
+		private String decisionId;
+		private Long decisionEndsAt;
 		private Map<String, Integer> damagePiles;
 		private Map<String, Integer> energyCubes;
 		private StoredShop shop;
