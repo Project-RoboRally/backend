@@ -11,7 +11,6 @@ import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Register;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,7 +19,7 @@ import java.util.Optional;
  * played. The player is asked with a TURN_UPGRADE choice until they say NONE.
  * Upgrades that need a direction or a card ask for it right after.
  *
- * @author Sebastian
+ * @author Sebastian, August
  */
 public final class TurnUpgrades {
 
@@ -110,7 +109,7 @@ public final class TurnUpgrades {
 	}
 
 	private static List<String> directions() {
-		return Arrays.stream(Direction.values()).map(Direction::name).toList();
+		return Direction.compass().stream().map(Direction::name).toList();
 	}
 
 	/**
