@@ -15,6 +15,7 @@ import dk.dtu.roborally.models.cards.ProgrammingCard;
 import dk.dtu.roborally.models.game.DecisionDeadline;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.game.PendingChoice;
+import dk.dtu.roborally.models.game.PlaybackTiming;
 import dk.dtu.roborally.models.game.ProgrammingTimer;
 import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.game.RoundResult;
@@ -99,7 +100,7 @@ public class GameService {
 	 * Validation already happened in GameLobby.startGame().
 	 */
 	public synchronized void startGame(Game game) {
-		startUpgradePhase(game);
+		startUpgradePhase(game, clock.now());
 		gameRepository.add(game);
 		scheduleDecision(game);
 		gameEventPublisher.publishBoard(game);
@@ -248,9 +249,13 @@ public class GameService {
 	}
 
 	private void beginDecision(Game game, Duration limit) {
-		Instant endsAt = clock.now().plus(limit).truncatedTo(ChronoUnit.MILLIS);
-		game.getCurrentRound()
-				.setDecisionDeadline(new DecisionDeadline(endsAt));
+		beginDecision(game, limit, clock.now());
+	}
+
+	private void beginDecision(Game game, Duration limit, Instant startsAt) {
+		Instant start = startsAt.truncatedTo(ChronoUnit.MILLIS);
+		game.getCurrentRound().setDecisionDeadline(
+				new DecisionDeadline(start, start.plus(limit)));
 	}
 
 	private void scheduleDecision(Game game) {
@@ -306,6 +311,10 @@ public class GameService {
 				|| outOfTime) {
 			throw new IllegalStateException("That decision has expired.");
 		}
+		if (deadline != null && clock.now().isBefore(deadline.startsAt())) {
+			throw new IllegalStateException(
+					"Wait for the current animation to finish.");
+		}
 	}
 
 	private void startActivation(Game game) {
@@ -342,8 +351,14 @@ public class GameService {
 	 */
 	private void continueActivation(Game game) {
 		RoundResult result = activateRound(game);
+		long playbackMillis = PlaybackTiming.durationMillis(result);
+		Instant playbackEndsAt = clock.now().truncatedTo(ChronoUnit.MILLIS)
+				.plusMillis(playbackMillis);
+		if (playbackMillis > 0) {
+			result = result.endingPlaybackAt(playbackEndsAt.toEpochMilli());
+		}
 		if (game.getCurrentRound().isActivating()) {
-			beginDecision(game, CHOICE_LIMIT);
+			beginDecision(game, CHOICE_LIMIT, playbackEndsAt);
 			gameRepository.update(game);
 			scheduleDecision(game);
 			// One message: keep revealed registers + steps, and the pending
@@ -368,7 +383,7 @@ public class GameService {
 			gameRepository.update(game);
 			return;
 		}
-		startUpgradePhase(game);
+		startUpgradePhase(game, playbackEndsAt);
 		gameRepository.update(game);
 		scheduleDecision(game);
 		gameEventPublisher.publishRoundStarted(game);
@@ -496,7 +511,7 @@ public class GameService {
 	/**
 	 * Refills the shop and lets players buy in priority antenna order.
 	 */
-	private void startUpgradePhase(Game game) {
+	private void startUpgradePhase(Game game, Instant startsAt) {
 		List<Player> order = Priority.order(game);
 
 		game.getCurrentRound().beginNext();
@@ -505,7 +520,7 @@ public class GameService {
 				.forEach(player -> player.getUpgrades().newRound());
 		game.getUpgradeShop().refill(order.size());
 		game.setUpgradeOrder(order);
-		beginDecision(game, UPGRADE_LIMIT);
+		beginDecision(game, UPGRADE_LIMIT, startsAt);
 	}
 
 	private void startProgrammingPhase(Game game) {
@@ -576,7 +591,13 @@ public class GameService {
 					gameEventPublisher.publishProgrammingStarted(game);
 				} else {
 					if (kickedBuyer) {
-						beginDecision(game, UPGRADE_LIMIT);
+						DecisionDeadline previous = round.getDecisionDeadline();
+						Instant now = clock.now();
+						beginDecision(game, UPGRADE_LIMIT,
+								previous != null
+										&& previous.startsAt().isAfter(now)
+												? previous.startsAt()
+												: now);
 					}
 					gameRepository.update(game);
 					if (kickedBuyer) {

@@ -69,7 +69,8 @@ public record PlayerGameStateDTO(String type, String gameId, GameStatus status,
 	 */
 	public record RoundDTO(int number, Phase phase,
 			Integer currentRegisterIndex, long programmingTimeLimitSeconds,
-			Long programmingEndsAt, String decisionId, Long decisionEndsAt) {
+			Long programmingEndsAt, String decisionId, Long decisionStartsAt,
+			Long decisionEndsAt) {
 		public static RoundDTO from(Round round) {
 			// Convert the round to the corresponding DTO
 			DecisionDeadline decision = round.getDecisionDeadline();
@@ -79,6 +80,9 @@ public record PlayerGameStateDTO(String type, String gameId, GameStatus status,
 					round.getTimer().getEndsAt().map(Instant::toEpochMilli)
 							.orElse(null),
 					decision == null ? null : decision.id(),
+					decision == null
+							? null
+							: decision.startsAt().toEpochMilli(),
 					decision == null ? null : decision.endsAt().toEpochMilli());
 		}
 	}

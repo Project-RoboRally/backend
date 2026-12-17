@@ -8,8 +8,8 @@ import java.util.UUID;
  *
  * @author Matthias
  */
-public record DecisionDeadline(String id, Instant endsAt) {
-	public DecisionDeadline(Instant endsAt) {
-		this(UUID.randomUUID().toString(), endsAt);
+public record DecisionDeadline(String id, Instant startsAt, Instant endsAt) {
+	public DecisionDeadline(Instant startsAt, Instant endsAt) {
+		this(UUID.randomUUID().toString(), startsAt, endsAt);
 	}
 }

@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record RoundResult(List<List<RobotView>> steps,
 		List<RegisterReveal> registers, List<RegisterReveal> playbackRegisters,
-		List<AnimationCue> animation) {
+		List<AnimationCue> animation, Long playbackEndsAt) {
 
 	public static final RoundResult NONE = new RoundResult(List.of(), List.of(),
 			List.of(), List.of());
@@ -21,6 +21,18 @@ public record RoundResult(List<List<RobotView>> steps,
 	public RoundResult(List<List<RobotView>> steps,
 			List<RegisterReveal> registers) {
 		this(steps, registers, registers, List.of());
+	}
+
+	public RoundResult(List<List<RobotView>> steps,
+			List<RegisterReveal> registers,
+			List<RegisterReveal> playbackRegisters,
+			List<AnimationCue> animation) {
+		this(steps, registers, playbackRegisters, animation, null);
+	}
+
+	public RoundResult endingPlaybackAt(long endsAt) {
+		return new RoundResult(steps, registers, playbackRegisters, animation,
+				endsAt);
 	}
 
 	/** The cards of one register, in the order they activated. */

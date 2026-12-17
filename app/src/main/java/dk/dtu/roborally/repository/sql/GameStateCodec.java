@@ -110,6 +110,7 @@ public final class GameStateCodec {
 		DecisionDeadline decision = round.getDecisionDeadline();
 		if (decision != null) {
 			stored.decisionId = decision.id();
+			stored.decisionStartsAt = decision.startsAt().toEpochMilli();
 			stored.decisionEndsAt = decision.endsAt().toEpochMilli();
 		}
 		stored.energyCubes = new HashMap<>();
@@ -168,6 +169,10 @@ public final class GameStateCodec {
 		if (stored.decisionId != null && stored.decisionEndsAt != null) {
 			game.getCurrentRound()
 					.setDecisionDeadline(new DecisionDeadline(stored.decisionId,
+							stored.decisionStartsAt == null
+									? Instant.EPOCH
+									: Instant.ofEpochMilli(
+											stored.decisionStartsAt),
 							Instant.ofEpochMilli(stored.decisionEndsAt)));
 		}
 		if (stored.usedAtRegisterStart != null) {
@@ -427,6 +432,7 @@ public final class GameStateCodec {
 		private String pickedUpgrade;
 		private Long programmingEndsAt;
 		private String decisionId;
+		private Long decisionStartsAt;
 		private Long decisionEndsAt;
 		private Map<String, Integer> damagePiles;
 		private Map<String, Integer> energyCubes;

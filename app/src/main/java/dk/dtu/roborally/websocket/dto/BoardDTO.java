@@ -22,7 +22,7 @@ import java.util.List;
 public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		List<RobotDTO> robots, List<List<RobotDTO>> steps,
 		List<RegisterDTO> registers, List<RegisterDTO> playbackRegisters,
-		List<AnimationCue> animation) {
+		List<AnimationCue> animation, Long playbackEndsAt) {
 
 	public record SpaceDTO(int x, int y, List<BoardElementDTO> elements) {
 
@@ -93,7 +93,7 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		List<RegisterDTO> playbackRegisters = result.playbackRegisters()
 				.stream().map(RegisterDTO::from).toList();
 		return from(game.getBoard(), robots, frames, registers,
-				playbackRegisters, result.animation());
+				playbackRegisters, result.animation(), result.playbackEndsAt());
 	}
 
 	private static List<RobotDTO> robotsOf(Game game) {
@@ -102,12 +102,14 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 	}
 
 	private static BoardDTO from(Board board, List<RobotDTO> robots) {
-		return from(board, robots, List.of(), List.of(), List.of(), List.of());
+		return from(board, robots, List.of(), List.of(), List.of(), List.of(),
+				null);
 	}
 
 	private static BoardDTO from(Board board, List<RobotDTO> robots,
 			List<List<RobotDTO>> steps, List<RegisterDTO> registers,
-			List<RegisterDTO> playbackRegisters, List<AnimationCue> animation) {
+			List<RegisterDTO> playbackRegisters, List<AnimationCue> animation,
+			Long playbackEndsAt) {
 		// Sort spaces by y coordinate, then x coordinate
 		List<SpaceDTO> spaces = board.getSpaceMap().values().stream()
 				.map(SpaceDTO::from).sorted(Comparator.comparingInt(SpaceDTO::y)
@@ -119,6 +121,6 @@ public record BoardDTO(int width, int height, List<SpaceDTO> spaces,
 		int width = spaces.stream().mapToInt(SpaceDTO::x).max().orElse(-1) + 1;
 		int height = spaces.stream().mapToInt(SpaceDTO::y).max().orElse(-1) + 1;
 		return new BoardDTO(width, height, spaces, robots, steps, registers,
-				playbackRegisters, animation);
+				playbackRegisters, animation, playbackEndsAt);
 	}
 }

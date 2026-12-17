@@ -5,6 +5,7 @@ package dk.dtu.roborally.engine.services;
  */
 
 import dk.dtu.roborally.api.dto.CreateLobbyDTO;
+import dk.dtu.roborally.engine.GameClock;
 import dk.dtu.roborally.engine.activation.Priority;
 import dk.dtu.roborally.engine.publishers.GameEventPublisher;
 import dk.dtu.roborally.enums.CommandInstruction;
@@ -41,6 +42,7 @@ import dk.dtu.roborally.repository.inmemory.InMemoryUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -54,6 +56,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class GameServiceTest {
 	private final List<Game> published = new ArrayList<>();
@@ -67,6 +71,7 @@ class GameServiceTest {
 	private final List<String> timerGameIds = new ArrayList<>();
 	private GameService gameService;
 	private Game game;
+	private Instant now = Instant.parse("2026-11-05T12:00:00Z");
 
 	@BeforeEach
 	void setUp() {
@@ -131,7 +136,9 @@ class GameServiceTest {
 				startedPublished.add(game);
 			}
 		};
-		gameService = new GameService(repository, publisher);
+		GameClock clock = mock(GameClock.class);
+		when(clock.now()).thenAnswer(invocation -> now);
+		gameService = new GameService(repository, publisher, clock);
 
 		game = new Game("game-1", null, Set.of());
 		repository.add(game);
@@ -720,6 +727,7 @@ class GameServiceTest {
 
 	private void skipUpgrades(GameLobby lobby, Game round) {
 		while (round.getCurrentBuyer().isPresent()) {
+			now = round.getCurrentRound().getDecisionDeadline().startsAt();
 			gameService.skipUpgrade(lobby.getGameId(),
 					round.getCurrentBuyer().get().getUser().getUsername());
 		}

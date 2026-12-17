@@ -9,8 +9,13 @@ import dk.dtu.roborally.enums.Phase;
 import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.models.User;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
+import dk.dtu.roborally.models.game.AnimationCue;
 import dk.dtu.roborally.models.game.DecisionDeadline;
 import dk.dtu.roborally.models.game.Game;
+import dk.dtu.roborally.models.game.PlaybackTiming;
+import dk.dtu.roborally.models.game.RoundResult;
+import dk.dtu.roborally.models.game.RoundResult.PlayedCard;
+import dk.dtu.roborally.models.game.RoundResult.RegisterReveal;
 import dk.dtu.roborally.models.lobby.GameLobby;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.repository.inmemory.InMemoryGameRepository;
@@ -89,7 +94,7 @@ class DecisionTimeoutTest {
 		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
 
 		var first = deadline();
-		assertEquals(START.plusSeconds(10), first.endsAt());
+		assertEquals(first.startsAt().plusSeconds(10), first.endsAt());
 		assertEquals(ChoiceType.TURN_UPGRADE,
 				game.getCurrentRound().getPendingChoice().orElseThrow().type());
 		clock.runLatest();
@@ -106,6 +111,7 @@ class DecisionTimeoutTest {
 		submitTurns("Alice", CommandInstruction.WEASEL_ROUTINE);
 		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
 		var earlier = clock.tasks.getLast().action();
+		clock.now = deadline().startsAt();
 		games.makeChoice(game.getGameID(), "Alice", "LEFT_TURN",
 				deadline().id());
 		var next = deadline();
@@ -178,6 +184,54 @@ class DecisionTimeoutTest {
 		assertEquals(5, restored.getCurrentBuyer().orElseThrow().getEnergy());
 	}
 
+	@Test
+	void playbackFinishesBeforeChoicesAndTheNextUpgradeCountdown() {
+		beginProgramming();
+		submitTurns("Alice", 1, CommandInstruction.WEASEL_ROUTINE);
+		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
+		var choice = deadline();
+		assertTrue(choice.startsAt().isAfter(START));
+		assertEquals(choice.startsAt().plusSeconds(10), choice.endsAt());
+		assertThrows(IllegalStateException.class,
+				() -> games.makeChoice(game.getGameID(), "Alice", "LEFT_TURN",
+						choice.id()));
+		clock.now = choice.startsAt();
+		games.makeChoice(game.getGameID(), "Alice", "LEFT_TURN", choice.id());
+
+		assertEquals(Phase.UPGRADE, game.getCurrentRound().getCurrentPhase());
+		var upgrade = deadline();
+		assertTrue(upgrade.startsAt().isAfter(clock.now));
+		assertEquals(upgrade.startsAt().plusSeconds(15), upgrade.endsAt());
+		String buyer = game.getCurrentBuyer().orElseThrow().getUser()
+				.getUsername();
+		assertThrows(IllegalStateException.class,
+				() -> games.skipUpgrade(game.getGameID(), buyer, upgrade.id()));
+		clock.now = upgrade.startsAt();
+		games.skipUpgrade(game.getGameID(), buyer, upgrade.id());
+	}
+
+	@Test
+	void playbackDelayIncludesTheTrailingLaserVolley() {
+		var cards = new RegisterReveal(
+				1, List.of(
+						new PlayedCard("Alice",
+								new ProgrammingCard(
+										CommandInstruction.POWER_UP),
+								0, 0, 0, 0),
+						new PlayedCard("Alice",
+								new ProgrammingCard(CommandInstruction.MOVE_2),
+								0, 1, 0, 1)));
+		var cues = List.of(
+				new AnimationCue(AnimationCue.Type.TELEPORT, 1, 1, null,
+						List.of("Alice")),
+				new AnimationCue(AnimationCue.Type.LASERS, 1, 1, null,
+						List.of("Alice")));
+		var result = new RoundResult(List.of(List.of()), List.of(),
+				List.of(cards), cues);
+
+		assertEquals(2450, PlaybackTiming.durationMillis(result));
+	}
+
 	private void beginProgramming() {
 		while (game.getCurrentBuyer().isPresent()) {
 			games.skipUpgrade(game.getGameID(), game.getCurrentBuyer()
@@ -186,10 +240,15 @@ class DecisionTimeoutTest {
 	}
 
 	private void submitTurns(String username, CommandInstruction first) {
+		submitTurns(username, 0, first);
+	}
+
+	private void submitTurns(String username, int register,
+			CommandInstruction instruction) {
 		Player player = player(username);
 		var hand = new ArrayList<>(Collections.nCopies(5,
 				new ProgrammingCard(CommandInstruction.RIGHT_TURN)));
-		hand.set(0, new ProgrammingCard(first));
+		hand.set(register, new ProgrammingCard(instruction));
 		player.getPlayerMat().restore(List.of(), List.copyOf(hand), List.of(),
 				Collections.nCopies(5, null), false);
 		games.submitProgram(game.getGameID(), username,
