@@ -25,7 +25,7 @@ import java.util.TreeSet;
  * {@link #MISSES_BEFORE_OFFLINE} ticks in a row is offline until their next
  * ping.
  *
- * @author Elias
+ * @author Elias, Matthias
  */
 public class PresenceService {
 
