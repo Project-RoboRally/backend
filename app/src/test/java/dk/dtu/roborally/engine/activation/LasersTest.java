@@ -1,5 +1,6 @@
 package dk.dtu.roborally.engine.activation;
 
+import dk.dtu.roborally.enums.ChoiceType;
 import dk.dtu.roborally.enums.CommandInstruction;
 import dk.dtu.roborally.enums.Direction;
 import dk.dtu.roborally.enums.PlayerColor;
@@ -14,6 +15,7 @@ import dk.dtu.roborally.models.board.elements.PriorityAntenna;
 import dk.dtu.roborally.models.board.elements.PushPanel;
 import dk.dtu.roborally.models.board.elements.Wall;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
+import dk.dtu.roborally.models.game.AnimationCue;
 import dk.dtu.roborally.models.game.Game;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Robot;
@@ -26,7 +28,9 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author Sebastian, Elias
  */
@@ -101,6 +105,36 @@ class LasersTest {
 		assertEquals(1, spam(target));
 		assertEquals(0, spam(behind));
 		assertEquals(0, spam(shooter));
+	}
+
+	@Test
+	void aRobotBeamWaitsForTheWeaponChoice() {
+		put(5, new LaserEmitter(new Vector2D(5, 0), Direction.EAST, 1));
+		Player shooter = player("shooter", 0, Direction.EAST);
+		shooter.getUpgrades().install(UpgradeType.MINI_HOWITZER, null);
+		Player target = player("target", 2, Direction.NORTH);
+		Game game = game(shooter, target);
+		var round = game.getCurrentRound();
+		round.startRegister(0, List.of(shooter.getId(), target.getId()));
+
+		assertFalse(Lasers.fire(game));
+		assertEquals(ChoiceType.WEAPON_UPGRADE,
+				round.getPendingChoice().orElseThrow().type());
+		assertEquals(List.of(AnimationCue.Type.BOARD_LASERS),
+				round.takeLog().toResult().animation().stream()
+						.map(AnimationCue::type).toList());
+		assertEquals(0, spam(target));
+
+		round.answer(shooter.getId(), Lasers.NONE);
+		assertTrue(Lasers.fire(game));
+		var resumed = round.takeLog().toResult().animation();
+		assertFalse(resumed.stream()
+				.anyMatch(cue -> cue.type() == AnimationCue.Type.BOARD_LASERS));
+		assertEquals(List.of(List.of("shooter"), List.of("target")),
+				resumed.stream().filter(
+						cue -> cue.type() == AnimationCue.Type.ROBOT_LASERS)
+						.map(AnimationCue::robots).toList());
+		assertEquals(1, spam(target));
 	}
 
 	@Test

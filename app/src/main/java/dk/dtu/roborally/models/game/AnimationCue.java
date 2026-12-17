@@ -12,6 +12,6 @@ public record AnimationCue(Type type, int afterStep, int register,
 		Vector2D origin, List<String> robots) {
 
 	public enum Type {
-		FALL, REBOOT, TELEPORT, PUSH, VIRUS, DAMAGE, LASERS
+		FALL, REBOOT, TELEPORT, PUSH, VIRUS, DAMAGE, LASERS, BOARD_LASERS, ROBOT_LASERS
 	}
 }

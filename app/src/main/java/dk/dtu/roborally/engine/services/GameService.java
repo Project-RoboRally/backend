@@ -12,7 +12,10 @@ import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.exceptions.game.GameNotFoundException;
 import dk.dtu.roborally.models.cards.ProgrammableCard;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
+import dk.dtu.roborally.models.game.DecisionDeadline;
 import dk.dtu.roborally.models.game.Game;
+import dk.dtu.roborally.models.game.PendingChoice;
+import dk.dtu.roborally.models.game.PlaybackTiming;
 import dk.dtu.roborally.models.game.ProgrammingTimer;
 import dk.dtu.roborally.models.game.Round;
 import dk.dtu.roborally.models.game.RoundResult;
@@ -21,9 +24,12 @@ import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.PlayerMat;
 import dk.dtu.roborally.repository.GameRepository;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Service for logic about a game. Everything that changes a game is
@@ -33,6 +39,9 @@ import java.util.Optional;
  * @author Elias, Nicoleta, Matthias, Sebastian, Victor
  */
 public class GameService {
+
+	private static final Duration UPGRADE_LIMIT = Duration.ofSeconds(15);
+	private static final Duration CHOICE_LIMIT = Duration.ofSeconds(10);
 
 	private final GameRepository gameRepository;
 	private final GameEventPublisher gameEventPublisher;
@@ -73,6 +82,9 @@ public class GameService {
 		}
 
 		game.setGameStatus(newStatus);
+		if (newStatus == GameStatus.FINISHED) {
+			game.getCurrentRound().setDecisionDeadline(null);
+		}
 		gameRepository.update(game);
 		gameEventPublisher.publishStatus(game);
 		return game;
@@ -88,8 +100,9 @@ public class GameService {
 	 * Validation already happened in GameLobby.startGame().
 	 */
 	public synchronized void startGame(Game game) {
-		startUpgradePhase(game);
+		startUpgradePhase(game, clock.now());
 		gameRepository.add(game);
+		scheduleDecision(game);
 		gameEventPublisher.publishBoard(game);
 		gameEventPublisher.publishGameStarted(game);
 	}
@@ -201,20 +214,106 @@ public class GameService {
 	}
 
 	/**
-	 * After a restart the saved deadlines are still there but nothing is
-	 * waiting for them, so this schedules them again. A deadline that already
-	 * passed runs right away.
+	 * Restores programming timers and gives each pending decision a fresh
+	 * response window. Players could not answer during server downtime.
 	 */
-	public void resumeTimers(List<GameLobby> lobbies) {
+	public synchronized void resumeTimers(List<GameLobby> lobbies) {
 		for (GameLobby lobby : lobbies) {
 			if (!lobby.isGameStarted()) {
 				continue;
 			}
 			String gameId = lobby.getGameId();
-			gameRepository.getById(gameId).flatMap(
-					game -> game.getCurrentRound().getTimer().getEndsAt())
-					.ifPresent(endsAt -> clock.schedule(endsAt,
-							() -> programmingTimeUp(gameId, endsAt)));
+			gameRepository.getById(gameId).ifPresent(this::resumeTimers);
+		}
+	}
+
+	private void resumeTimers(Game game) {
+		if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
+			return;
+		}
+		Round round = game.getCurrentRound();
+		round.getTimer().getEndsAt().ifPresent(endsAt -> clock.schedule(endsAt,
+				() -> programmingTimeUp(game.getGameID(), endsAt)));
+		Duration limit = switch (round.getCurrentPhase()) {
+			case UPGRADE ->
+				game.getCurrentBuyer().isPresent() ? UPGRADE_LIMIT : null;
+			case ACTIVATION ->
+				round.getPendingChoice().isPresent() ? CHOICE_LIMIT : null;
+			default -> null;
+		};
+		if (limit != null) {
+			beginDecision(game, limit);
+			gameRepository.update(game);
+			scheduleDecision(game);
+		}
+	}
+
+	private void beginDecision(Game game, Duration limit) {
+		beginDecision(game, limit, clock.now());
+	}
+
+	private void beginDecision(Game game, Duration limit, Instant startsAt) {
+		Instant start = startsAt.truncatedTo(ChronoUnit.MILLIS);
+		game.getCurrentRound().setDecisionDeadline(
+				new DecisionDeadline(start, start.plus(limit)));
+	}
+
+	private void scheduleDecision(Game game) {
+		DecisionDeadline deadline = game.getCurrentRound()
+				.getDecisionDeadline();
+		clock.schedule(deadline.endsAt(),
+				() -> decisionTimeUp(game.getGameID(), deadline));
+	}
+
+	private synchronized void decisionTimeUp(String gameId,
+			DecisionDeadline deadline) {
+		Game game = gameRepository.getById(gameId).orElse(null);
+		if (game == null || game.getGameStatus() != GameStatus.IN_PROGRESS
+				|| !deadline
+						.equals(game.getCurrentRound().getDecisionDeadline())) {
+			return;
+		}
+		switch (game.getCurrentRound().getCurrentPhase()) {
+			case UPGRADE -> endUpgradeTurn(game);
+			case ACTIVATION -> game.getCurrentRound().getPendingChoice()
+					.ifPresent(choice -> answerChoice(game, choice.playerId(),
+							defaultAnswer(choice)));
+			default -> {
+			}
+		}
+	}
+
+	private String defaultAnswer(PendingChoice choice) {
+		return switch (choice.type()) {
+			case REGISTER_UPGRADE, TURN_UPGRADE, WEAPON_UPGRADE -> "NONE";
+			case TELEPORT -> "NO";
+			case SIDE_ARMS -> "FORWARD";
+			case MOVE_ONE -> "MOVE_1";
+			default -> {
+				List<String> options = choice.options().stream()
+						.filter(option -> !option.equals("NONE")).toList();
+				yield options.isEmpty()
+						? choice.options().getFirst()
+						: options.get(ThreadLocalRandom.current()
+								.nextInt(options.size()));
+			}
+		};
+	}
+
+	private void requireOpenDecision(Game game, String decisionId) {
+		DecisionDeadline deadline = game.getCurrentRound()
+				.getDecisionDeadline();
+		boolean stale = decisionId != null
+				&& (deadline == null || !decisionId.equals(deadline.id()));
+		boolean outOfTime = deadline != null
+				&& !clock.now().isBefore(deadline.endsAt());
+		if (game.getGameStatus() != GameStatus.IN_PROGRESS || stale
+				|| outOfTime) {
+			throw new IllegalStateException("That decision has expired.");
+		}
+		if (deadline != null && clock.now().isBefore(deadline.startsAt())) {
+			throw new IllegalStateException(
+					"Wait for the current animation to finish.");
 		}
 	}
 
@@ -228,12 +327,21 @@ public class GameService {
 	 * Answers the choice activation is waiting on, then carries on with the
 	 * round.
 	 */
+	public void makeChoice(String gameId, String username, String choice) {
+		makeChoice(gameId, username, choice, null);
+	}
+
 	public synchronized void makeChoice(String gameId, String username,
-			String choice) {
+			String choice, String decisionId) {
 		Game game = getGame(gameId);
 		requirePhase(game, Phase.ACTIVATION);
-		game.getCurrentRound().answer(findPlayer(game, username).getId(),
-				choice);
+		requireOpenDecision(game, decisionId);
+		answerChoice(game, findPlayer(game, username).getId(), choice);
+	}
+
+	private void answerChoice(Game game, String playerId, String choice) {
+		game.getCurrentRound().answer(playerId, choice);
+		game.getCurrentRound().setDecisionDeadline(null);
 		continueActivation(game);
 	}
 
@@ -243,8 +351,16 @@ public class GameService {
 	 */
 	private void continueActivation(Game game) {
 		RoundResult result = activateRound(game);
+		long playbackMillis = PlaybackTiming.durationMillis(result);
+		Instant playbackEndsAt = clock.now().truncatedTo(ChronoUnit.MILLIS)
+				.plusMillis(playbackMillis);
+		if (playbackMillis > 0) {
+			result = result.endingPlaybackAt(playbackEndsAt.toEpochMilli());
+		}
 		if (game.getCurrentRound().isActivating()) {
+			beginDecision(game, CHOICE_LIMIT, playbackEndsAt);
 			gameRepository.update(game);
+			scheduleDecision(game);
 			// One message: keep revealed registers + steps, and the pending
 			// choice
 			gameEventPublisher.publishChoiceRequired(game, result);
@@ -267,9 +383,10 @@ public class GameService {
 			gameRepository.update(game);
 			return;
 		}
-		startUpgradePhase(game);
-		gameEventPublisher.publishRoundStarted(game);
+		startUpgradePhase(game, playbackEndsAt);
 		gameRepository.update(game);
+		scheduleDecision(game);
+		gameEventPublisher.publishRoundStarted(game);
 	}
 
 	/**
@@ -286,9 +403,15 @@ public class GameService {
 	 * slots of that kind taken, replacing names the installed upgrade it
 	 * replaces, which is gone after.
 	 */
+	public void buyUpgrade(String gameId, String username, UpgradeType type,
+			UpgradeType replacing) {
+		buyUpgrade(gameId, username, type, replacing, null);
+	}
+
 	public synchronized void buyUpgrade(String gameId, String username,
-			UpgradeType type, UpgradeType replacing) {
+			UpgradeType type, UpgradeType replacing, String decisionId) {
 		Game game = upgradeGame(gameId);
+		requireOpenDecision(game, decisionId);
 		Player player = currentBuyer(game, username);
 
 		if (player.getEnergy() < type.getCost()) {
@@ -344,8 +467,14 @@ public class GameService {
 	}
 
 	/** Passes on buying an upgrade this round. */
-	public synchronized void skipUpgrade(String gameId, String username) {
+	public void skipUpgrade(String gameId, String username) {
+		skipUpgrade(gameId, username, null);
+	}
+
+	public synchronized void skipUpgrade(String gameId, String username,
+			String decisionId) {
 		Game game = upgradeGame(gameId);
+		requireOpenDecision(game, decisionId);
 		currentBuyer(game, username);
 		endUpgradeTurn(game);
 	}
@@ -368,7 +497,9 @@ public class GameService {
 	private void endUpgradeTurn(Game game) {
 		game.endUpgradeTurn();
 		if (game.getCurrentBuyer().isPresent()) {
+			beginDecision(game, UPGRADE_LIMIT);
 			gameRepository.update(game);
+			scheduleDecision(game);
 			gameEventPublisher.publishUpgradeTurn(game);
 			return;
 		}
@@ -380,7 +511,7 @@ public class GameService {
 	/**
 	 * Refills the shop and lets players buy in priority antenna order.
 	 */
-	private void startUpgradePhase(Game game) {
+	private void startUpgradePhase(Game game, Instant startsAt) {
 		List<Player> order = Priority.order(game);
 
 		game.getCurrentRound().beginNext();
@@ -389,9 +520,11 @@ public class GameService {
 				.forEach(player -> player.getUpgrades().newRound());
 		game.getUpgradeShop().refill(order.size());
 		game.setUpgradeOrder(order);
+		beginDecision(game, UPGRADE_LIMIT, startsAt);
 	}
 
 	private void startProgrammingPhase(Game game) {
+		game.getCurrentRound().setDecisionDeadline(null);
 		game.getCurrentRound().setCurrentPhase(Phase.PROGRAMMING);
 		for (Player player : game.getPlayersInGame()) {
 			player.getPlayerMat()
@@ -428,11 +561,12 @@ public class GameService {
 			gameRepository.update(game);
 			return;
 		}
+		boolean kickedBuyer = game.getCurrentBuyer().orElse(null) == player;
 		game.removePlayer(player);
-		afterKick(game);
+		afterKick(game, kickedBuyer);
 	}
 
-	private void afterKick(Game game) {
+	private void afterKick(Game game, boolean kickedBuyer) {
 		List<Player> remaining = List.copyOf(game.getPlayersInGame());
 		if (remaining.size() == 1) {
 			endAsWinner(game, remaining.getFirst(), RoundResult.NONE);
@@ -456,7 +590,19 @@ public class GameService {
 					gameRepository.update(game);
 					gameEventPublisher.publishProgrammingStarted(game);
 				} else {
+					if (kickedBuyer) {
+						DecisionDeadline previous = round.getDecisionDeadline();
+						Instant now = clock.now();
+						beginDecision(game, UPGRADE_LIMIT,
+								previous != null
+										&& previous.startsAt().isAfter(now)
+												? previous.startsAt()
+												: now);
+					}
 					gameRepository.update(game);
+					if (kickedBuyer) {
+						scheduleDecision(game);
+					}
 					gameEventPublisher.publishUpgradeTurn(game);
 				}
 			}
@@ -470,6 +616,7 @@ public class GameService {
 	private void endAsWinner(Game game, Player winner, RoundResult result) {
 		game.setWinner(winner);
 		game.setGameStatus(GameStatus.FINISHED);
+		game.getCurrentRound().setDecisionDeadline(null);
 		game.getCurrentRound().setCurrentPhase(Phase.ENDED);
 		gameRepository.update(game);
 		gameEventPublisher.publishStatus(game);
