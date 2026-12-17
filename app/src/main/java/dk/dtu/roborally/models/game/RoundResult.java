@@ -9,7 +9,7 @@ import java.util.List;
  * What happened in an activated round: the robot frames to animate, and the
  * cards played in each register.
  *
- * @author Sebastian
+ * @author Sebastian, Matthias
  */
 public record RoundResult(List<List<RobotView>> steps,
 		List<RegisterReveal> registers, List<RegisterReveal> playbackRegisters,

@@ -39,7 +39,7 @@ import java.util.Set;
  * Converts a live game to JSON and back. The board itself is reloaded from the
  * level file; this stores everything that changes during play.
  *
- * @author Elias, Sebastian
+ * @author Elias, Sebastian, Matthias
  */
 public final class GameStateCodec {
 

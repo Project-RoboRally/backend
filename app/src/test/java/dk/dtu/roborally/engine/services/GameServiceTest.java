@@ -1,7 +1,7 @@
 package dk.dtu.roborally.engine.services;
 
 /**
- * @author Elias, Nicoleta, Sebastian, Victor
+ * @author Elias, Nicoleta, Sebastian, Victor, Matthias
  */
 
 import dk.dtu.roborally.api.dto.CreateLobbyDTO;

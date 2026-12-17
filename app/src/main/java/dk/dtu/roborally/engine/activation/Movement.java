@@ -24,7 +24,7 @@ import java.util.function.Consumer;
  * robots in front of them, and robots falling into pits or off the board
  * reboot.
  *
- * @author Sebastian, Elias, August
+ * @author Sebastian, Elias, August, Matthias
  */
 public final class Movement {
 

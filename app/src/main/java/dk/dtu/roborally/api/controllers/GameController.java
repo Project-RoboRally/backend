@@ -19,7 +19,7 @@ import java.util.Map;
  * Handles the decisions a player makes during a running game: programming,
  * upgrades, putting cards back, and choices during activation.
  *
- * @author Nicoleta, Elias, Sebastian
+ * @author Nicoleta, Elias, Sebastian, Matthias
  */
 
 @RestController

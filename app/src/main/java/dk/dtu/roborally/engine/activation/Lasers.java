@@ -24,7 +24,7 @@ import java.util.Optional;
  * its line and goes no further. Walls and the priority antenna stop it, and a
  * Deflector Shield stops robot lasers.
  *
- * @author Sebastian
+ * @author Sebastian, Matthias
  */
 public final class Lasers {
 

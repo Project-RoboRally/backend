@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
 /**
- * @author Elias, Nicoleta
+ * @author Elias, Nicoleta, August
  */
 
 @Configuration

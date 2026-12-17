@@ -7,6 +7,9 @@ import java.nio.charset.StandardCharsets;
 
 // Reads a file under resources as text, for tests that need a level the way an
 // owner would upload it.
+/**
+ * @author August
+ */
 
 public final class TestResources {
 

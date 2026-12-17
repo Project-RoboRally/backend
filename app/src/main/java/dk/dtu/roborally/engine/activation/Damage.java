@@ -19,7 +19,7 @@ import java.util.Optional;
  * and go to the player's discard pile, so they show up in later hands. When a
  * pile is empty the player picks another type.
  *
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, Matthias
  */
 public final class Damage {
 
