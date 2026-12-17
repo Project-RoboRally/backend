@@ -48,8 +48,17 @@ public class GameController {
 	@GetMapping("/{id}")
 	public ResponseEntity<Void> gameExists(@PathVariable String id,
 			@RequestHeader(value = "Authorization", required = false) String authorization) {
-		currentUsername(authorization);
-		gameService.getGame(id);
+		String username = currentUsername(authorization);
+		if (!gameService.activePlayerNames(id).contains(username)) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		}
+		return ResponseEntity.noContent().build();
+	}
+
+	@PostMapping("/{id}/leave")
+	public ResponseEntity<Void> leaveGame(@PathVariable String id,
+			@RequestHeader(value = "Authorization", required = false) String authorization) {
+		gameService.leaveGame(id, currentUsername(authorization));
 		return ResponseEntity.noContent().build();
 	}
 

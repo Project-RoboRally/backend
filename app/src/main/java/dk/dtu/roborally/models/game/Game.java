@@ -82,6 +82,15 @@ public class Game {
 		}
 	}
 
+	public List<Player> getPendingKicks() {
+		return List.copyOf(pendingKicks);
+	}
+
+	public boolean isPendingRemoval(String playerId) {
+		return pendingKicks.stream()
+				.anyMatch(player -> player.getId().equals(playerId));
+	}
+
 	/** Takes queued robots out of the game. Returns how many were removed. */
 	public int applyPendingKicks() {
 		int removed = pendingKicks.size();

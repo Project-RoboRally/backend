@@ -25,7 +25,7 @@ import java.util.TreeSet;
  * {@link #MISSES_BEFORE_OFFLINE} ticks in a row is offline until their next
  * ping.
  *
- * @author Elias
+ * @author Elias, Matthias
  */
 public class PresenceService {
 
@@ -224,6 +224,9 @@ public class PresenceService {
 		Map<String, Health> healths = healthOf(game);
 		List<PlayerPresence> result = new ArrayList<>();
 		for (Player player : game.getPlayersInGame()) {
+			if (game.isPendingRemoval(player.getId())) {
+				continue;
+			}
 			String username = player.getUser().getUsername();
 			boolean online = healths.get(username).online;
 			result.add(new PlayerPresence(username, online,
@@ -276,7 +279,8 @@ public class PresenceService {
 
 	private static Player findActive(Game game, String username) {
 		for (Player player : game.getPlayersInGame()) {
-			if (player.getUser().getUsername().equals(username)) {
+			if (player.getUser().getUsername().equals(username)
+					&& !game.isPendingRemoval(player.getId())) {
 				return player;
 			}
 		}

@@ -70,6 +70,13 @@ public class GameService {
 		return getGame(gameId).getGameStatus();
 	}
 
+	public synchronized List<String> activePlayerNames(String gameId) {
+		Game game = getGame(gameId);
+		return game.getPlayersInGame().stream()
+				.filter(player -> !game.isPendingRemoval(player.getId()))
+				.map(player -> player.getUser().getUsername()).toList();
+	}
+
 	/**
 	 * Changes the status of a game and notifies subscribers. Does nothing if
 	 * the game already has the given status.
@@ -238,7 +245,7 @@ public class GameService {
 			case UPGRADE ->
 				game.getCurrentBuyer().isPresent() ? UPGRADE_LIMIT : null;
 			case ACTIVATION ->
-				round.getPendingChoice().isPresent() ? CHOICE_LIMIT : null;
+				round.getPendingChoice().isPresent() ? choiceLimit(game) : null;
 			default -> null;
 		};
 		if (limit != null) {
@@ -300,6 +307,12 @@ public class GameService {
 		};
 	}
 
+	private Duration choiceLimit(Game game) {
+		return game.getCurrentRound().getPendingChoice()
+				.filter(choice -> game.isPendingRemoval(choice.playerId()))
+				.isPresent() ? Duration.ZERO : CHOICE_LIMIT;
+	}
+
 	private void requireOpenDecision(Game game, String decisionId) {
 		DecisionDeadline deadline = game.getCurrentRound()
 				.getDecisionDeadline();
@@ -358,7 +371,7 @@ public class GameService {
 			result = result.endingPlaybackAt(playbackEndsAt.toEpochMilli());
 		}
 		if (game.getCurrentRound().isActivating()) {
-			beginDecision(game, CHOICE_LIMIT, playbackEndsAt);
+			beginDecision(game, choiceLimit(game), playbackEndsAt);
 			gameRepository.update(game);
 			scheduleDecision(game);
 			// One message: keep revealed registers + steps, and the pending
@@ -368,8 +381,9 @@ public class GameService {
 		}
 
 		int kicked = game.applyPendingKicks();
-		if (kicked > 0 && game.getPlayersInGame().size() == 1) {
-			endAsWinner(game, game.getPlayersInGame().iterator().next(),
+		if (kicked > 0 && game.getPlayersInGame().size() <= 1) {
+			finishGame(game,
+					game.getPlayersInGame().stream().findFirst().orElse(null),
 					result);
 			return;
 		}
@@ -554,11 +568,43 @@ public class GameService {
 		if (game.getGameStatus() == GameStatus.FINISHED) {
 			throw new IllegalStateException("The game has already finished.");
 		}
-		Player player = findPlayer(game, username);
+		removePlayer(game, findPlayer(game, username));
+	}
+
+	/** Leaves the match for the authenticated player. Safe to retry. */
+	public synchronized void leaveGame(String gameId, String username) {
+		Game game = getGame(gameId);
+		if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
+			return;
+		}
+		game.getPlayersInGame().stream()
+				.filter(player -> player.getUser().getUsername()
+						.equals(username))
+				.filter(player -> !game.isPendingRemoval(player.getId()))
+				.findFirst().ifPresent(player -> removePlayer(game, player));
+	}
+
+	private void removePlayer(Game game, Player player) {
 		if (game.getCurrentRound().getCurrentPhase() == Phase.ACTIVATION
 				&& game.getCurrentRound().isActivating()) {
 			game.queueKick(player);
+			Round round = game.getCurrentRound();
+			boolean needsChoice = round.getPendingChoice()
+					.filter(choice -> choice.playerId().equals(player.getId()))
+					.isPresent();
+			if (needsChoice) {
+				DecisionDeadline previous = round.getDecisionDeadline();
+				Instant now = clock.now();
+				Instant startsAt = previous != null
+						&& previous.startsAt().isAfter(now)
+								? previous.startsAt()
+								: now;
+				beginDecision(game, Duration.ZERO, startsAt);
+			}
 			gameRepository.update(game);
+			if (needsChoice) {
+				scheduleDecision(game);
+			}
 			return;
 		}
 		boolean kickedBuyer = game.getCurrentBuyer().orElse(null) == player;
@@ -568,8 +614,9 @@ public class GameService {
 
 	private void afterKick(Game game, boolean kickedBuyer) {
 		List<Player> remaining = List.copyOf(game.getPlayersInGame());
-		if (remaining.size() == 1) {
-			endAsWinner(game, remaining.getFirst(), RoundResult.NONE);
+		if (remaining.size() <= 1) {
+			finishGame(game, remaining.stream().findFirst().orElse(null),
+					RoundResult.NONE);
 			return;
 		}
 		Round round = game.getCurrentRound();
@@ -613,7 +660,7 @@ public class GameService {
 		}
 	}
 
-	private void endAsWinner(Game game, Player winner, RoundResult result) {
+	private void finishGame(Game game, Player winner, RoundResult result) {
 		game.setWinner(winner);
 		game.setGameStatus(GameStatus.FINISHED);
 		game.getCurrentRound().setDecisionDeadline(null);
@@ -625,7 +672,8 @@ public class GameService {
 
 	private Player findPlayer(Game game, String username) {
 		for (Player player : game.getPlayersInGame()) {
-			if (player.getUser().getUsername().equals(username)) {
+			if (player.getUser().getUsername().equals(username)
+					&& !game.isPendingRemoval(player.getId())) {
 				return player;
 			}
 		}

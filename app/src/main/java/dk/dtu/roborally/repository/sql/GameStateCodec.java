@@ -53,6 +53,8 @@ public final class GameStateCodec {
 		stored.winnerPlayerId = game.getWinner() == null
 				? null
 				: game.getWinner().getId();
+		stored.pendingKicks = game.getPendingKicks().stream().map(Player::getId)
+				.toList();
 		stored.upgradeOrder = new ArrayList<>();
 		for (Player player : game.getUpgradeOrder()) {
 			stored.upgradeOrder.add(player.getId());
@@ -153,6 +155,11 @@ public final class GameStateCodec {
 		game.getCurrentRound().restoreNumber(stored.roundNumber);
 		if (stored.winnerPlayerId != null) {
 			game.setWinner(requirePlayer(playersById, stored.winnerPlayerId));
+		}
+		if (stored.pendingKicks != null) {
+			for (String id : stored.pendingKicks) {
+				game.queueKick(requirePlayer(playersById, id));
+			}
 		}
 		game.getCurrentRound().restoreActivation(stored.register,
 				stored.stage == null
@@ -408,6 +415,7 @@ public final class GameStateCodec {
 		private String phase;
 		private int roundNumber;
 		private String winnerPlayerId;
+		private List<String> pendingKicks;
 		private List<String> upgradeOrder;
 		private Integer register;
 		private String stage;
