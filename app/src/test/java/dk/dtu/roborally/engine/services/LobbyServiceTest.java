@@ -2,6 +2,7 @@ package dk.dtu.roborally.engine.services;
 
 import dk.dtu.roborally.helpers.TestResources;
 import dk.dtu.roborally.api.dto.CreateLobbyDTO;
+import dk.dtu.roborally.enums.GameStatus;
 import dk.dtu.roborally.enums.PlayerColor;
 import dk.dtu.roborally.exceptions.lobby.NotAuthorizedException;
 import dk.dtu.roborally.exceptions.lobby.UserNotInLobby;
@@ -71,6 +72,37 @@ class LobbyServiceTest {
 
 		assertTrue(lobby.isGameStarted());
 		verify(publisher).publishGameStarted(game);
+	}
+
+	@Test
+	void returningPlayersOptInToTheSameRematchLobby() {
+		lobbyService.setReady(lobby.getLobbyId(), "Alice", true);
+		lobbyService.setReady(lobby.getLobbyId(), "Bob", true);
+		lobbyService.startGame(lobby.getLobbyId(), "August");
+		String gameId = lobby.getGameId();
+		Game game = gameRepository.getById(gameId).orElseThrow();
+
+		assertThrows(IllegalStateException.class,
+				() -> lobbyService.joinRematch(gameId, "Alice"));
+		game.setGameStatus(GameStatus.FINISHED);
+		GameLobby rematch = lobbyService.joinRematch(gameId, "Alice");
+		assertFalse(rematch.isGameStarted());
+		assertEquals(lobby.getBoard(), rematch.getBoard());
+		assertEquals(1, rematch.getUsersInLobby().size());
+		assertEquals("Alice", rematch.getLobbyOwner().getUsername());
+		assertThrows(NotAuthorizedException.class,
+				() -> lobbyService.joinRematch(gameId, "Outsider"));
+		assertThrows(NotAuthorizedException.class,
+				() -> lobbyService.joinLobby(rematch.getLobbyId(), "Outsider"));
+
+		assertEquals(rematch, lobbyService.joinRematch(gameId, "Bob"));
+		assertEquals(rematch, lobbyService.joinRematch(gameId, "Bob"));
+		assertEquals(2, rematch.getUsersInLobby().size());
+		lobbyService.setReady(rematch.getLobbyId(), "Bob", true);
+		lobbyService.startGame(rematch.getLobbyId(), "Alice");
+		assertNotEquals(gameId, rematch.getGameId());
+		assertEquals(GameStatus.FINISHED, game.getGameStatus());
+		assertEquals(rematch, lobbyService.joinRematch(gameId, "Bob"));
 	}
 
 	@Test
