@@ -64,10 +64,16 @@ public final class Movement {
 	/**
 	 * Same as {@link #step(Game, Player, Direction, boolean, Consumer)}, but a
 	 * robot right in front is pushed the given way instead, like with Side
-	 * Arms. If it can not go that way, the move stops.
+	 * Arms. If it can not go that way, the move stops. A robot without a
+	 * direction (NONE) stays where it is.
 	 */
 	public static boolean step(Game game, Player player, Direction direction,
 			boolean hovering, Direction pushTo, Consumer<Player> onPush) {
+		// NONE steps by (0, 0): the space "ahead" is the robot's own, and the
+		// push loop below would add the robot to its own line forever
+		if (direction == Direction.NONE) {
+			return true;
+		}
 		Board board = game.getBoard();
 		Vector2D ahead = player.getRobot().getCurrentSpace()
 				.add(direction.step());

@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 /**
- * @author Sebastian, Elias, Matthias
+ * @author Sebastian, Elias, Matthias, August
  */
 
 class RebootTest {
@@ -192,6 +192,9 @@ class RebootTest {
 
 		assertEquals(ChoiceType.REBOOT_FACING,
 				game.getCurrentRound().getPendingChoice().orElseThrow().type());
+		// Only the four real directions: facing NONE froze the server
+		assertEquals(List.of("NORTH", "EAST", "SOUTH", "WEST"), game
+				.getCurrentRound().getPendingChoice().orElseThrow().options());
 		assertEquals(new Vector2D(3, 0), ada.getRobot().getCurrentSpace());
 
 		game.getCurrentRound().answer("ada", "WEST");

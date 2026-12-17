@@ -29,7 +29,6 @@ import dk.dtu.roborally.models.game.RoundResult.PlayedCard;
 import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.RobotView;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -39,7 +38,7 @@ import java.util.Set;
  * Runs the activation phase of a round: the programmed registers, and the
  * effects that happen after each register.
  *
- * @author Elias, Nicoleta, Matthias, Sebastian
+ * @author Elias, Nicoleta, Matthias, Sebastian, August
  */
 public class RoundActivator {
 
@@ -94,8 +93,9 @@ public class RoundActivator {
 	 */
 	private boolean faceRebootedRobots(Game game) {
 		Round round = game.getCurrentRound();
-		List<String> options = Arrays.stream(Direction.values())
-				.map(Direction::name).toList();
+		// NONE is not a way to face: a robot facing it can not move or shoot
+		List<String> options = Direction.compass().stream().map(Direction::name)
+				.toList();
 		for (String playerId : round.getRebootsToFace()) {
 			Optional<String> facing = round.ask(new PendingChoice(playerId,
 					ChoiceType.REBOOT_FACING, options));

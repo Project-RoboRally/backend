@@ -15,15 +15,17 @@ import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.models.player.Robot;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, August
  */
 
 class MovementTest {
@@ -42,6 +44,21 @@ class MovementTest {
 		assertEquals(new Vector2D(1, 0), ada.getRobot().getCurrentSpace());
 		assertEquals(new Vector2D(2, 0), bob.getRobot().getCurrentSpace());
 		assertEquals(Direction.NORTH, bob.getRobot().getOrientation());
+	}
+
+	@Test
+	void aRobotWithoutADirectionStaysPut() {
+		row(4);
+		Player ada = player("ada", 0, Direction.NONE);
+		Player bob = player("bob", 1, Direction.EAST);
+		Game game = game(ada, bob);
+
+		// Used to loop forever, pushing the robot into its own space
+		assertTimeoutPreemptively(Duration.ofSeconds(1), () -> assertTrue(
+				Movement.step(game, ada, ada.getRobot().getOrientation())));
+
+		assertEquals(new Vector2D(0, 0), ada.getRobot().getCurrentSpace());
+		assertEquals(new Vector2D(1, 0), bob.getRobot().getCurrentSpace());
 	}
 
 	@Test

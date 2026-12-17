@@ -1,5 +1,7 @@
 package dk.dtu.roborally.enums;
 
+import java.util.List;
+
 import dk.dtu.roborally.models.board.Vector2D;
 
 /**
@@ -15,6 +17,10 @@ public enum Direction {
 
 	Direction(int dx, int dy) {
 		this.step = new Vector2D(dx, dy);
+	}
+	/** The four ways a robot can face; NONE is not one of them. */
+	public static List<Direction> compass() {
+		return List.of(NORTH, EAST, SOUTH, WEST);
 	}
 
 	public Vector2D step() {
