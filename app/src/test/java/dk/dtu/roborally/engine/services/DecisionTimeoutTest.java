@@ -5,6 +5,7 @@ import dk.dtu.roborally.engine.GameClock;
 import dk.dtu.roborally.engine.publishers.GameEventPublisher;
 import dk.dtu.roborally.enums.ChoiceType;
 import dk.dtu.roborally.enums.CommandInstruction;
+import dk.dtu.roborally.enums.GameStatus;
 import dk.dtu.roborally.enums.Phase;
 import dk.dtu.roborally.enums.UpgradeType;
 import dk.dtu.roborally.models.User;
@@ -51,18 +52,73 @@ class DecisionTimeoutTest {
 
 	@BeforeEach
 	void startMatch() {
+		startMatchWith("Bob");
+	}
+
+	private void startMatchWith(String... players) {
 		var users = new InMemoryUserRepository();
 		users.add(new User("Alice"));
-		users.add(new User("Bob"));
 		games = new GameService(new InMemoryGameRepository(),
 				mock(GameEventPublisher.class), clock);
 		var lobbies = new LobbyService(new InMemoryLobbyRepository(), users,
 				games);
 		lobby = lobbies.createLobby(new CreateLobbyDTO("Lobby", "Alice"));
-		lobbies.joinLobby(lobby.getLobbyId(), "Bob");
-		lobbies.setReady(lobby.getLobbyId(), "Bob", true);
+		for (String player : players) {
+			users.add(new User(player));
+			lobbies.joinLobby(lobby.getLobbyId(), player);
+			lobbies.setReady(lobby.getLobbyId(), player, true);
+		}
 		lobbies.startGame(lobby.getLobbyId(), "Alice");
 		game = games.getGame(lobby.getGameId());
+	}
+
+	@Test
+	void leavingDuringProgrammingLetsTheSubmittedPlayersContinue() {
+		startMatchWith("Bob", "Carol");
+		beginProgramming();
+		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
+		submitTurns("Carol", CommandInstruction.RIGHT_TURN);
+		String id = game.getGameID();
+
+		games.leaveGame(id, "Alice");
+		games.leaveGame(id, "Alice");
+
+		assertEquals(List.of("Bob", "Carol"),
+				games.activePlayerNames(id).stream().sorted().toList());
+		assertEquals(GameStatus.IN_PROGRESS, game.getGameStatus());
+		assertEquals(Phase.UPGRADE, game.getCurrentRound().getCurrentPhase());
+	}
+
+	@Test
+	void leavingWhileAChoiceIsPendingSurvivesRestart() {
+		beginProgramming();
+		submitTurns("Alice", 1, CommandInstruction.WEASEL_ROUTINE);
+		submitTurns("Bob", CommandInstruction.RIGHT_TURN);
+		var before = deadline();
+		String id = game.getGameID();
+
+		games.leaveGame(id, "Alice");
+
+		assertEquals(before.startsAt(), deadline().endsAt());
+		assertEquals(List.of("Bob"), games.activePlayerNames(id));
+		var codec = new GameStateCodec();
+		Game restored = codec.toGame(codec.toJson(game), lobby.getLevel(),
+				lobby);
+		var repository = new InMemoryGameRepository();
+		repository.add(restored);
+		var restartedClock = new TestClock();
+		var restarted = new GameService(repository,
+				mock(GameEventPublisher.class), restartedClock);
+		restarted.resumeTimers(List.of(lobby));
+
+		assertEquals(List.of("Bob"), restarted.activePlayerNames(id));
+		assertEquals(restartedClock.now,
+				restored.getCurrentRound().getDecisionDeadline().endsAt());
+		restartedClock.runLatest();
+
+		assertEquals(GameStatus.FINISHED, restored.getGameStatus());
+		assertEquals("Bob", restored.getWinner().getUser().getUsername());
+		assertEquals(1, restored.getPlayersInGame().size());
 	}
 
 	@Test

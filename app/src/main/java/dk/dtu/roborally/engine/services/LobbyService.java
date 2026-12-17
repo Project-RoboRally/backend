@@ -54,6 +54,15 @@ public class LobbyService {
 				.toList();
 	}
 
+	/** Returns the roster eligible to return to a match from this lobby. */
+	public List<String> activeGamePlayers(GameLobby lobby) {
+		if (!lobby.isGameStarted()) {
+			return lobby.getUsersInLobby().stream().map(User::getUsername)
+					.toList();
+		}
+		return gameService.activePlayerNames(lobby.getGameId());
+	}
+
 	public GameLobby createLobby(CreateLobbyDTO payload) {
 		validateLobbyName(payload.name());
 

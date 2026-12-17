@@ -632,6 +632,9 @@ public class RoundActivator {
 		}
 
 		for (Player player : players) {
+			if (game.isPendingRemoval(player.getId())) {
+				continue;
+			}
 			Vector2D position = player.getRobot().getCurrentSpace();
 			Space space = game.getBoard().getSpace(position);
 

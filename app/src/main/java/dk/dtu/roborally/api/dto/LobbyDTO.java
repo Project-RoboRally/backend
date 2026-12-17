@@ -20,15 +20,19 @@ public record LobbyDTO(String id, String name, List<String> users,
 		boolean rematch) {
 
 	public static LobbyDTO from(GameLobby lobby) {
-		List<String> usernames = lobby.getUsersInLobby().stream()
-				.map(User::getUsername).toList();
+		return from(lobby, lobby.getUsersInLobby().stream()
+				.map(User::getUsername).toList());
+	}
+
+	public static LobbyDTO from(GameLobby lobby, List<String> usernames) {
 		String createdBy = lobby.getLobbyOwner() == null
 				? null
 				: lobby.getLobbyOwner().getUsername();
 		String ownerId = lobby.getLobbyOwner() == null
 				? null
 				: lobby.getLobbyOwner().getId();
-		List<LobbyMemberDTO> members = lobby.getMembers().stream()
+		List<LobbyMemberDTO> members = lobby.getMembers().stream().filter(
+				member -> usernames.contains(member.user().getUsername()))
 				.map(member -> LobbyMemberDTO.from(member, ownerId)).toList();
 		List<String> kickedUsers = lobby.getKickedUsers().stream()
 				.map(User::getUsername).toList();

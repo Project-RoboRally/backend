@@ -136,8 +136,27 @@ class GameControllerTest {
 
 	@Test
 	void anExistingGameGives204() throws Exception {
+		when(gameService.activePlayerNames("game1"))
+				.thenReturn(List.of("alice"));
 		mockMvc.perform(get("/api/games/game1").header("Authorization",
 				"Bearer " + aliceToken)).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void aFormerPlayerCannotOpenTheGame() throws Exception {
+		when(gameService.activePlayerNames("game1")).thenReturn(List.of("bob"));
+		mockMvc.perform(get("/api/games/game1").header("Authorization",
+				"Bearer " + aliceToken)).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void leavingUsesTheAuthenticatedPlayer() throws Exception {
+		mockMvc.perform(post("/api/games/game1/leave")
+				.header("Authorization", "Bearer " + aliceToken)
+				.contentType("application/json")
+				.content("{\"username\":\"bob\"}"))
+				.andExpect(status().isNoContent());
+		verify(gameService).leaveGame("game1", "alice");
 	}
 
 	@Test
@@ -148,7 +167,7 @@ class GameControllerTest {
 
 	@Test
 	void checkingAMissingGameGives404() throws Exception {
-		when(gameService.getGame("missing"))
+		when(gameService.activePlayerNames("missing"))
 				.thenThrow(new GameNotFoundException("missing"));
 
 		mockMvc.perform(get("/api/games/missing").header("Authorization",

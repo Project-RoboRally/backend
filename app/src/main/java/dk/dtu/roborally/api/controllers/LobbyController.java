@@ -8,6 +8,7 @@ import dk.dtu.roborally.exceptions.game.GameNotFoundException;
 import dk.dtu.roborally.exceptions.lobby.*;
 import dk.dtu.roborally.exceptions.user.UserNotFound;
 import dk.dtu.roborally.models.User;
+import dk.dtu.roborally.models.lobby.GameLobby;
 import dk.dtu.roborally.websocket.dto.BoardDTO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,12 +46,16 @@ public class LobbyController {
 	@GetMapping
 	public ResponseEntity<List<LobbyDTO>> getLobbies() {
 		return ResponseEntity.ok(lobbyService.getLobbies().stream()
-				.map(LobbyDTO::from).toList());
+				.map(this::lobbyView).toList());
 	}
 
 	@GetMapping("/{id}")
 	public ResponseEntity<LobbyDTO> getLobby(@PathVariable String id) {
-		return ResponseEntity.ok(LobbyDTO.from(lobbyService.getLobby(id)));
+		return ResponseEntity.ok(lobbyView(lobbyService.getLobby(id)));
+	}
+
+	private LobbyDTO lobbyView(GameLobby lobby) {
+		return LobbyDTO.from(lobby, lobbyService.activeGamePlayers(lobby));
 	}
 
 	@PostMapping
