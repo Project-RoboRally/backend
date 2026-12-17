@@ -96,13 +96,14 @@ class GameControllerTest {
 
 	@Test
 	void theUserComesFromTheTokenNotFromTheBody() throws Exception {
-		mockMvc.perform(post("/api/games/game1/choice")
-				.header("Authorization", "Bearer " + aliceToken)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"username\":\"bob\",\"choice\":\"LEFT\"}"))
+		mockMvc.perform(
+				post("/api/games/game1/choice").param("decisionId", "prompt1")
+						.header("Authorization", "Bearer " + aliceToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"username\":\"bob\",\"choice\":\"LEFT\"}"))
 				.andExpect(status().isNoContent());
 
-		verify(gameService).makeChoice("game1", "alice", "LEFT");
+		verify(gameService).makeChoice("game1", "alice", "LEFT", "prompt1");
 	}
 
 	@Test
@@ -126,7 +127,7 @@ class GameControllerTest {
 	@Test
 	void anUnknownGameGives404() throws Exception {
 		doThrow(new GameNotFoundException("missing")).when(gameService)
-				.skipUpgrade("missing", "alice");
+				.skipUpgrade("missing", "alice", null);
 
 		mockMvc.perform(post("/api/games/missing/upgrade/skip")
 				.header("Authorization", "Bearer " + aliceToken))

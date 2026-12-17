@@ -50,6 +50,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
 	@Override
 	public void configureMessageBroker(MessageBrokerRegistry registry) {
+		registry.setPreservePublishOrder(true);
 		registry.enableSimpleBroker("/game")
 				.setHeartbeatValue(new long[]{HEARTBEAT_MS, HEARTBEAT_MS})
 				.setTaskScheduler(messageBrokerTaskScheduler);

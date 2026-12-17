@@ -94,16 +94,18 @@ public class GameController {
 	@PostMapping("/{id}/upgrade/buy")
 	public ResponseEntity<Void> buyUpgrade(@PathVariable String id,
 			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestParam(required = false) String decisionId,
 			@RequestBody BuyUpgradeDTO payload) {
 		gameService.buyUpgrade(id, currentUsername(authorization),
-				payload.upgrade(), payload.replace());
+				payload.upgrade(), payload.replace(), decisionId);
 		return ResponseEntity.noContent().build();
 	}
 
 	@PostMapping("/{id}/upgrade/skip")
 	public ResponseEntity<Void> skipUpgrade(@PathVariable String id,
-			@RequestHeader(value = "Authorization", required = false) String authorization) {
-		gameService.skipUpgrade(id, currentUsername(authorization));
+			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestParam(required = false) String decisionId) {
+		gameService.skipUpgrade(id, currentUsername(authorization), decisionId);
 		return ResponseEntity.noContent().build();
 	}
 
@@ -146,9 +148,10 @@ public class GameController {
 	@PostMapping("/{id}/choice")
 	public ResponseEntity<Void> makeChoice(@PathVariable String id,
 			@RequestHeader(value = "Authorization", required = false) String authorization,
+			@RequestParam(required = false) String decisionId,
 			@RequestBody MakeChoiceDTO payload) {
 		gameService.makeChoice(id, currentUsername(authorization),
-				payload.choice());
+				payload.choice(), decisionId);
 		return ResponseEntity.noContent().build();
 	}
 

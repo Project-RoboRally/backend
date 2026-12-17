@@ -14,6 +14,7 @@ import dk.dtu.roborally.loaders.BoardInfo;
 import dk.dtu.roborally.models.lobby.GameLobby;
 import dk.dtu.roborally.models.User;
 import dk.dtu.roborally.models.game.Game;
+import dk.dtu.roborally.models.player.Player;
 import dk.dtu.roborally.repository.LobbyRepository;
 import dk.dtu.roborally.repository.UserRepository;
 
@@ -72,11 +73,13 @@ public class LobbyService {
 				.orElseThrow(() -> new LobbyNotFoundException(id));
 	}
 
-	public GameLobby joinLobby(String id, String username) {
+	public synchronized GameLobby joinLobby(String id, String username) {
 		User user = userRepository.getByUsername(username)
 				.orElseThrow(UserNotFound::new);
 
 		GameLobby lobby = getLobby(id);
+		lobby.rematchSource()
+				.ifPresent(gameId -> rematchPlayer(gameId, username));
 
 		if (userInLobby(lobby, username)) {
 			return lobby;
@@ -92,7 +95,41 @@ public class LobbyService {
 		return lobby;
 	}
 
-	public GameLobby leaveLobby(String id, String username) {
+	/** Creates or joins the rematch when a player opts in from the results. */
+	public synchronized GameLobby joinRematch(String gameId, String username) {
+		User player = rematchPlayer(gameId, username);
+		String id = GameLobby.rematchId(gameId);
+		if (lobbyRepository.exists(id)) {
+			return joinLobby(id, username);
+		}
+
+		BoardInfo board = lobbyRepository.getAll().stream()
+				.filter(lobby -> gameId.equals(lobby.getGameId()))
+				.map(GameLobby::getBoard).findFirst()
+				.orElseGet(boards::defaultBoard);
+		GameLobby rematch = new GameLobby(id, board, "Rematch", player);
+		rematch.addUserToLobby(player);
+		lobbyRepository.add(rematch);
+		return rematch;
+	}
+
+	private User rematchPlayer(String gameId, String username) {
+		Game game = gameService.getGame(gameId);
+		User player = game.getPlayersInGame().stream().map(Player::getUser)
+				.filter(user -> user.getUsername().equals(username)).findFirst()
+				.orElseThrow(() -> new NotAuthorizedException(username));
+		if (game.getGameStatus() != GameStatus.FINISHED) {
+			throw new IllegalStateException(
+					"Finish the match before requesting a rematch.");
+		}
+		if (game.getPlayersInGame().size() < 2) {
+			throw new IllegalStateException(
+					"At least two players must finish to start a rematch.");
+		}
+		return player;
+	}
+
+	public synchronized GameLobby leaveLobby(String id, String username) {
 		User user = userRepository.getByUsername(username)
 				.orElseThrow(UserNotFound::new);
 
@@ -127,7 +164,7 @@ public class LobbyService {
 		return lobby;
 	}
 
-	public GameLobby startGame(String id, String username) {
+	public synchronized GameLobby startGame(String id, String username) {
 
 		GameLobby lobby = getLobby(id);
 

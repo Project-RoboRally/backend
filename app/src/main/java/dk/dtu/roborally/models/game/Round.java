@@ -39,6 +39,10 @@ public class Round {
 	@Getter
 	private final ProgrammingTimer timer = new ProgrammingTimer();
 
+	@Getter
+	@Setter
+	private DecisionDeadline decisionDeadline;
+
 	private Integer currentRegisterIndex;
 
 	@Getter
