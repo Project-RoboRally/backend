@@ -11,7 +11,10 @@ import dk.dtu.roborally.models.User;
 import dk.dtu.roborally.models.board.Board;
 import dk.dtu.roborally.models.board.Space;
 import dk.dtu.roborally.models.board.Vector2D;
+import dk.dtu.roborally.models.board.elements.Pit;
+import dk.dtu.roborally.models.board.elements.PriorityAntenna;
 import dk.dtu.roborally.models.board.elements.RebootPoint;
+import dk.dtu.roborally.models.board.elements.Wall;
 import dk.dtu.roborally.models.cards.DamageCard;
 import dk.dtu.roborally.models.cards.ProgrammingCard;
 import dk.dtu.roborally.models.game.AnimationCue;
@@ -104,6 +107,49 @@ class RebootTest {
 
 		assertEquals(new Vector2D(3, 0), ada.getRobot().getCurrentSpace());
 		assertEquals(new Vector2D(3, 1), bob.getRobot().getCurrentSpace());
+	}
+
+	@Test
+	void aBlockedPushKeepsBothRobotsAndUsesTheNearestSafeSpace() {
+		var token = new Vector2D(3, 0);
+		var next = new Vector2D(3, 1);
+		var pit = new Vector2D(2, 0);
+		spaces.get(next).addBoardElement(new Wall(next, Direction.SOUTH));
+		spaces.get(pit).addBoardElement(new Pit(pit));
+		spaces.get(new Vector2D(2, 1)).addBoardElement(new PriorityAntenna());
+		Player ada = player("ada", 1, 1, new Vector2D(0, 4));
+		Player bob = player("bob", 3, 0, new Vector2D(1, 4));
+		Player cy = player("cy", 3, 1, new Vector2D(2, 4));
+		Game game = game(ada, bob, cy);
+		game.getCurrentRound().startRegister(0, List.of(ada.getId()));
+
+		Reboot.reboot(game, ada, true, new Vector2D(1, 1));
+
+		assertEquals(new Vector2D(1, 0), ada.getRobot().getCurrentSpace());
+		assertEquals(token, bob.getRobot().getCurrentSpace());
+		assertEquals(next, cy.getRobot().getCurrentSpace());
+		assertTrue(ada.getRobot().isRebootedThisRound());
+		var animation = game.getCurrentRound().takeLog().toResult();
+		assertTrue(animation.animation().stream()
+				.anyMatch(cue -> cue.type() == Type.REBOOT));
+		assertEquals(3L,
+				animation.steps().getLast().stream()
+						.map(robot -> new Vector2D(robot.x(), robot.y()))
+						.distinct().count());
+	}
+
+	@Test
+	void aRobotPushedIntoAPitCanRebootOnTheTokenFirst() {
+		var pit = new Vector2D(3, 1);
+		spaces.get(pit).addBoardElement(new Pit(pit));
+		Player ada = player("ada", 1, 1, new Vector2D(0, 4));
+		Player bob = player("bob", 3, 0, new Vector2D(1, 4));
+
+		Reboot.reboot(game(ada, bob), ada, true, new Vector2D(1, 1));
+
+		assertEquals(new Vector2D(2, 0), ada.getRobot().getCurrentSpace());
+		assertEquals(new Vector2D(3, 0), bob.getRobot().getCurrentSpace());
+		assertTrue(bob.getRobot().isRebootedThisRound());
 	}
 
 	@Test
