@@ -28,7 +28,7 @@ import java.util.Set;
  * register. They go in the rulebook's order and only affect robots standing on
  * them at that moment.
  *
- * @author Sebastian, Elias
+ * @author Sebastian, Elias, Matthias
  */
 public final class BoardElements {
 
@@ -102,10 +102,11 @@ public final class BoardElements {
 				continue;
 			}
 			Vector2D from = player.getRobot().getCurrentSpace();
-			Direction direction = riding.get(player).getDirection();
 			player.getRobot().moveTo(targets.get(player));
 			if (!Movement.fallIfNeeded(game, player, from)) {
-				turnIfRotatingBelt(player, riding.get(player));
+				element(game, player, ConveyorBelt.class)
+						.filter(belt -> belt != riding.get(player))
+						.ifPresent(belt -> turnOnArrival(player, belt));
 			}
 			moved = true;
 		}
@@ -123,12 +124,9 @@ public final class BoardElements {
 	}
 
 	/**
-	 * Rotating (curved-arrow) belts turn the robot they carry 90°. Straight
-	 * belts never do, even if the next space is a curve or points another way.
-	 * Walking onto a curve does not turn the robot; only a belt move from a
-	 * curved space does.
+	 * A robot turns when a conveyor carries it onto a curved segment.
 	 */
-	private static void turnIfRotatingBelt(Player player, ConveyorBelt belt) {
+	private static void turnOnArrival(Player player, ConveyorBelt belt) {
 		switch (belt.getType()) {
 			case BLUE_RIGHT_CURVE, GREEN_RIGHT_CURVE ->
 				player.getRobot().turnRight();

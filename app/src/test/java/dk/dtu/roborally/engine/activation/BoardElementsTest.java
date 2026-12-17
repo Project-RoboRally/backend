@@ -8,6 +8,7 @@ import dk.dtu.roborally.enums.ConveyorBeltType;
 import dk.dtu.roborally.enums.Direction;
 import dk.dtu.roborally.enums.PlayerColor;
 import dk.dtu.roborally.enums.RotationDirection;
+import dk.dtu.roborally.loaders.LevelLoader;
 import dk.dtu.roborally.models.User;
 import dk.dtu.roborally.models.board.Board;
 import dk.dtu.roborally.models.board.Space;
@@ -148,8 +149,21 @@ class BoardElementsTest {
 	}
 
 	@Test
-	void aRotatingBeltTurnsTheRobotItCarries() {
+	void leavingACurveDoesNotTurnTheRobotAgain() {
 		put(1, 0, new ConveyorBelt(new Vector2D(1, 0), 1, Direction.EAST,
+				ConveyorBeltType.GREEN_RIGHT_CURVE));
+		Player ada = player("ada", 1, 0, Direction.EAST);
+
+		BoardElements.activate(game(ada), 0, log);
+
+		assertEquals(new Vector2D(2, 0), ada.getRobot().getCurrentSpace());
+		assertEquals(Direction.EAST, ada.getRobot().getOrientation());
+	}
+
+	@Test
+	void arrivingOnACurveFromAStraightBeltTurnsTheRobot() {
+		belt(0, 0, 2, Direction.EAST, ConveyorBeltType.GREEN_STRAIGHT);
+		put(2, 0, new ConveyorBelt(new Vector2D(2, 0), 1, Direction.SOUTH,
 				ConveyorBeltType.GREEN_RIGHT_CURVE));
 		Player ada = player("ada", 1, 0, Direction.EAST);
 
@@ -160,16 +174,26 @@ class BoardElementsTest {
 	}
 
 	@Test
-	void arrivingOnACurveFromAStraightBeltDoesNotTurn() {
-		belt(0, 0, 2, Direction.EAST, ConveyorBeltType.GREEN_STRAIGHT);
-		put(2, 0, new ConveyorBelt(new Vector2D(2, 0), 1, Direction.SOUTH,
-				ConveyorBeltType.GREEN_RIGHT_CURVE));
-		Player ada = player("ada", 1, 0, Direction.EAST);
+	void blueBeltTurnsOnTheFirstStepAndFollowsTheCurveOnTheSecond() {
+		Board board = LevelLoader.load("levels/corridor_blitz.json");
+		Player ada = player("ada", 6, 4, Direction.NORTH);
+		Game game = new Game("game", board, Set.of(ada));
 
-		BoardElements.activate(game(ada), 0, log);
+		BoardElements.activate(game, 0, log);
 
-		assertEquals(new Vector2D(2, 0), ada.getRobot().getCurrentSpace());
+		var frames = log.toResult().steps();
+		var firstPose = frames.getFirst().getFirst();
+		assertEquals(6, firstPose.x());
+		assertEquals(3, firstPose.y());
+		assertEquals(Direction.EAST, firstPose.orientation());
+		assertEquals(new Vector2D(7, 3), ada.getRobot().getCurrentSpace());
 		assertEquals(Direction.EAST, ada.getRobot().getOrientation());
+
+		for (int step = 1; step <= 5; step++) {
+			BoardElements.activate(game, step % 5, log);
+		}
+		assertEquals(new Vector2D(6, 4), ada.getRobot().getCurrentSpace());
+		assertEquals(Direction.NORTH, ada.getRobot().getOrientation());
 	}
 
 	@Test
